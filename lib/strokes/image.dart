@@ -14,7 +14,7 @@ import 'package:memoria/strokes/stroke.dart';
 import 'package:memoria/utils/math.dart';
 
 /// A Stroke implementation that renders an image with transform support
-class ImageStroke extends Stroke {
+class ImageStroke extends BaseStroke {
   ui.Image image;
  
 
@@ -46,12 +46,6 @@ class ImageStroke extends Stroke {
     );
 
     canvas.restore();
-  }
-
-
-  @override
-  void finalizeStroke() {
-    // No-op: boundingBox is set at creation and updated on transform
   }
 
   @override

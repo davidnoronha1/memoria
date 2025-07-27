@@ -1,14 +1,10 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:memoria/ctx.dart';
-import 'package:memoria/db/database.dart';
 import 'package:memoria/utils/math.dart';
-import 'package:vector_math/vector_math_64.dart' as vm;
-import 'package:memoria/utils/mat4.dart';
-import 'dart:math' as math;
 import 'stroke.dart';
 
-extension StrokeSelectionHelpers on Stroke {
+extension StrokeSelectionHelpers on BaseStroke {
 
   /// Draws a selection indicator around this stroke
   void drawSelfSelectionIndicator(Context ctx, Canvas canvas, { Rect? boundingBox }) {

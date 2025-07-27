@@ -4,7 +4,6 @@ import 'package:memoria/app/appbar.dart';
 import 'package:memoria/app/rendercanvas.dart';
 import 'package:memoria/ctx.dart';
 import 'package:memoria/app/interaction_handler.dart';
-import 'package:memoria/db/database.dart';
 
 class DrawingCanvas extends StatefulWidget {
   final Context ctx = Context();
@@ -39,7 +38,7 @@ class _DrawingCanvasState extends State<DrawingCanvas> {
       body: InteractionHandler(
         ctx: ctx,
         onUpdate: () => setState(() {}),
-        child: RenderCanvas(ctx: ctx, children: ctx.getWidgetStrokeWidgets())
+        child: RenderCanvas(ctx: ctx, children: ctx.widgetStrokeWidgets )
       ),
     );
   }

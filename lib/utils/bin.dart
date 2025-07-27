@@ -33,8 +33,8 @@ class BinaryUtils {
           .asUint8List();
 
   /// Decodes PNG bytes back into a [ui.Image].
-  static Future<ui.Image> imageFromBlob(Uint8List blob) {
-    final completer = Completer<ui.Image>();
+  static Future<ui.Image?> imageFromBlob(Uint8List blob) {
+    final completer = Completer<ui.Image?>();
     ui.decodeImageFromList(blob, completer.complete);
     return completer.future;
   }

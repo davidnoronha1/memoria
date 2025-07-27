@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:memoria/ctx.dart';
 
 class Tool {
+  Tool() {
+    assert(toolName != "<UNNAMED TOOL>", "Tool name must be set before use (for ${runtimeType})");
+  }
+
   Widget getToolButton(Context ctx) {
     return IconButton(
       icon: const Icon(Icons.brush),
@@ -11,7 +15,7 @@ class Tool {
     );
   }
 
-  String name = "<UNNAMED TOOL>";
+  String toolName = "<UNNAMED TOOL>";
 
   void drawActive(Canvas canvas, Size size, Context ctx) {
     // Default implementation does nothing

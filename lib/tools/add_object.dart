@@ -15,7 +15,7 @@ class AddObjectTool extends Tool {
   ObjectType? selectedObjectType;
 
   @override
-  String name = "Add Object";
+  String get toolName => "Add Object";
 
   @override
   Widget getToolButton(Context ctx) {

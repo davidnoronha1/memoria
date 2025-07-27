@@ -19,7 +19,7 @@ typedef ScreenOffset = Offset;
 class Context {
   Tool selectedTool = Pencil(); // Default tool is Pencil
   List<Tool> toolsList = [];
-  List<Stroke> strokes = [];
+  List<BaseStroke> strokes = [];
   List<WidgetStroke> widgetStrokes = []; // List to hold widget strokes
   Modifiers modifiers = Modifiers();
   Function() forScaffoldUpdate = () {};
@@ -37,7 +37,12 @@ class Context {
     _loadInitialStrokes();
   }
 
-  void finalizeStroke(Stroke stroke) {
+
+  bool get isTransformToolActive {
+    return selectedTool is tools.Transform;
+  }
+
+  void finalizeStroke(BaseStroke stroke) {
     stroke.finalizeStroke();
     // stroke.sid = Ulid().toString(); // Generate a unique ID for the stroke
     strokes.add(stroke);
@@ -51,7 +56,7 @@ class Context {
     
   }
 
-  List<Widget> getWidgetStrokeWidgets() {
+  List<Widget> get widgetStrokeWidgets {
     return widgetStrokes.isEmpty ? [] : widgetStrokes.map((stroke) => stroke.innerWidget).toList();
   }
 
@@ -118,7 +123,7 @@ class Context {
       
       // Separate regular strokes from widget strokes
       for (final stroke in loadedStrokes) {
-        if (stroke is Stroke) {
+        if (stroke is BaseStroke) {
           if (stroke.isWidget && stroke is WidgetStroke) {
             widgetStrokes.add(stroke);
           } else {

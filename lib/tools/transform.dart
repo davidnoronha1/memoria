@@ -11,11 +11,14 @@ import 'package:memoria/utils/mat4.dart';
 enum HandleType { rotation, scaleX, scaleY, translation }
 
 class Transform extends Tool {
-  Stroke? selectedStroke;
+  BaseStroke? selectedStroke;
   HandleType? currentOperation;
   Offset? initialCanvasPosition;
   Offset? initialScreenPosition;
   Transform();
+
+  @override
+  String get toolName => "Transform";
 
   @override
   IconButton getToolButton(Context ctx) {

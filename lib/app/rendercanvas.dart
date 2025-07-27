@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:memoria/app/appbar.dart';
 import 'package:memoria/ctx.dart';
-import 'package:memoria/app/interaction_handler.dart';
-import 'package:memoria/utils/math.dart';
 
 class RenderCanvas extends MultiChildRenderObjectWidget {
   final Context ctx;
   RenderCanvas({
     super.key,
     required this.ctx,
-    required List<Widget> super.children,
+    required super.children,
   }) {
     ctx.renderCanvas = this;
   }
@@ -30,7 +27,7 @@ class RenderRenderCanvas extends RenderBox
   final Context ctx;
 
   RenderRenderCanvas(this.ctx) {
-    this.ctx.renderRenderCanvas = this;
+    ctx.renderRenderCanvas = this;
   }
 
   @override
@@ -54,15 +51,15 @@ class RenderRenderCanvas extends RenderBox
   }
 
   @override
-  void paint(PaintingContext draw, Offset offset) {
-    final canvas = draw.canvas;
+  void paint(PaintingContext context, Offset offset) {
+    final canvas = context.canvas;
     _strokePaint(canvas, size, offset);
 
     Matrix4 mat = Matrix4.identity()
       ..translate(offset.dx + ctx.offset.dx, offset.dy + ctx.offset.dy)
       ..scale(ctx.scale);
 
-    draw.pushTransform(true, Offset.zero, mat, (tdraw, offset) {
+    context.pushTransform(true, Offset.zero, mat, (tdraw, offset) {
       _childrenPaint(tdraw, offset);
     });
   }
@@ -88,10 +85,10 @@ class RenderRenderCanvas extends RenderBox
 
     @override
   bool hitTestChildren(BoxHitTestResult result, { required Offset position }) {
-    if (this.firstChild == null) {
+    if (ctx.isTransformToolActive || firstChild == null) {
       return false;
     }
-    final offset = (this.firstChild?.parentData as RenderCanvasParentData).offset;
+    final offset = (firstChild?.parentData as RenderCanvasParentData).offset;
     final Matrix4 transform = Matrix4.identity()
       ..translate(offset.dx + ctx.offset.dx, offset.dy + ctx.offset.dy)
       ..scale(ctx.scale);
@@ -106,7 +103,7 @@ class RenderRenderCanvas extends RenderBox
         RenderBox? child = lastChild;
         int idx = childCount - 1;
         while (child != null) {
-          final parentData = child.parentData as RenderCanvasParentData?;
+          // final parentData = child.parentData as RenderCanvasParentData?;
           final stroke = ctx.getWidgetStrokeByIdx(idx);
           final childOrigin = stroke.boundingBox.topLeft;
           final localPos = transformedPos - childOrigin;

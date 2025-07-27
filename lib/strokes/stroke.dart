@@ -11,13 +11,16 @@ import 'package:vector_math/vector_math_64.dart' as vm;
 
 typedef FromDbRecordFn = Future<dynamic> Function(Map<String, dynamic>);
 
-abstract class Stroke {
+abstract class BaseStroke {
   vm.Matrix4 transformationMatrix = vm.Matrix4.identity();
   Rect boundingBox;
   final bool isWidget = false;
   final String sid;
 
-  Stroke(this.boundingBox, { String? sid }) : sid = sid ?? Ulid().toString();
+  BaseStroke(this.boundingBox, { String? sid }) : sid = sid ?? Ulid().toString() {
+    assert(fromDbFn != null, 'fromDbFn must be set for BaseStroke subclasses (for ${this.runtimeType})');
+    assert(strokeType != '<undefined>', 'strokeType must be set for BaseStroke subclasses (for ${this.runtimeType})');  
+  }
 
   bool containsPoint(Offset point, {double tolerance = 5.0}) {
     return getVisualBoundingBox().inflate(tolerance).contains(point);
@@ -36,7 +39,9 @@ abstract class Stroke {
     );
   }
 
-  void applyTransformationMatrix(Context ctx, vm.Matrix4 mat) {}
+  void applyTransformationMatrix(Context ctx, vm.Matrix4 mat) {
+    transformationMatrix = mat;
+  }
 
   void finalizeStroke() {}
 

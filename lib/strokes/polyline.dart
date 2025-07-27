@@ -1,15 +1,10 @@
 import 'dart:typed_data';
 import 'dart:ui';
 import 'package:flutter/material.dart' show Colors;
-import 'package:memoria/ctx.dart';
 import 'package:memoria/utils/bin.dart';
-import 'package:memoria/utils/mat4.dart';
-import 'package:vector_math/vector_math_64.dart' as vm;
-import 'dart:math' as math;
 import 'package:memoria/strokes/stroke.dart';
-import 'package:memoria/utils/math.dart';
 
-class PolylineStroke extends Stroke {
+class PolylineStroke extends BaseStroke {
   @override
   void draw(Canvas canvas, Size size) {
 
@@ -38,11 +33,6 @@ class PolylineStroke extends Stroke {
       ..style = PaintingStyle.fill;
     canvas.drawRect(boundingBox, bbPaint);
     canvas.restore();
-  }
-
-  @override
-  void applyTransformationMatrix(Context ctx, vm.Matrix4 mat) {
-    transformationMatrix = mat;
   }
 
   /// Checks if a point is within the stroke width distance of the polyline
@@ -81,7 +71,6 @@ class PolylineStroke extends Stroke {
 
     };
   }
-
   
   static Future<PolylineStroke?> fromDbRecord(Map<String, dynamic> d) async {
     final pointsBlob = d['POINTS'] as Uint8List;

@@ -18,7 +18,7 @@ class Pencil extends Tool {
   }
 
   @override
-  String name = "Pencil";
+  String get toolName => "Pencil";
 
   @override
   void drawActive(Canvas canvas, Size size, Context ctx) {

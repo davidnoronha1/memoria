@@ -18,7 +18,7 @@ class Eraser extends Tool  {
   }
 
   @override
-  String name = "Eraser";
+  String get toolName => "Eraser";
 
   @override
   void drawActive(Canvas canvas, Size size, Context ctx) {
@@ -56,7 +56,7 @@ class Eraser extends Tool  {
     ctx.strokes.removeWhere((stroke) => _strokeIntersectsEraser(ctx, stroke, position));
   }
 
-  bool _strokeIntersectsEraser(Context ctx, Stroke stroke, Offset eraserPosition) {
+  bool _strokeIntersectsEraser(Context ctx, BaseStroke stroke, Offset eraserPosition) {
     // if (stroke is Polyline) {
     //   // Use the stroke width from modifiers as the eraser radius
     //   final eraserRadius = ctx.modifiers.strokeWidth * 2.5; // Make eraser slightly larger than stroke

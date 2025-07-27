@@ -8,12 +8,25 @@ import 'package:memoria/strokes/widget_stroke.dart';
 import 'package:memoria/utils/bin.dart';
 
 class TextWidgetStroke extends WidgetStroke with GenericStrokeState {
-  final String text;
+  String text;
 
-  TextWidgetStroke(this.text, Offset position, { Offset size = const Offset(100, 100), String? sid }) : super(TextButton(style: ButtonStyle(
-    foregroundColor: MaterialStateProperty.all<Color>(Colors.white),
-    backgroundColor: MaterialStateProperty.all<Color>(Colors.blue),
-  ),child: Text(text), onPressed: () {},), Rect.fromLTWH(position.dx, position.dy, size.dx, size.dy), sid: sid);
+  TextWidgetStroke(this.text, Offset position, { Offset size = const Offset(100, 100), String? sid }) : super(
+    TextButton(
+      style: ButtonStyle(
+        foregroundColor: MaterialStateProperty.all<Color>(Colors.white),
+        backgroundColor: MaterialStateProperty.all<Color>(Colors.blue),
+      ),
+      child: Text(''),
+      onPressed: () {},
+    ), 
+    Rect.fromLTWH(position.dx, position.dy, size.dx, size.dy), 
+    sid: sid
+  );
+
+  @override
+  Widget get innerWidget {
+    return _TextWidgetStrokeWidget(this);
+  }
 
   @override
   Future<String> getJSONInnerState() async {
@@ -31,4 +44,65 @@ class TextWidgetStroke extends WidgetStroke with GenericStrokeState {
 
   @override
   FromJSONInnerStateFn get fromJSONInnerStateFn => fromJSONInnerState;
+}
+
+class _TextWidgetStrokeWidget extends StatefulWidget {
+  final TextWidgetStroke stroke;
+
+  const _TextWidgetStrokeWidget(this.stroke);
+
+  @override
+  _TextWidgetStrokeState createState() => _TextWidgetStrokeState();
+}
+
+class _TextWidgetStrokeState extends State<_TextWidgetStrokeWidget> {
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => _editText(context),
+      child: Text(
+        widget.stroke.text,
+        style: const TextStyle(
+          color: Colors.black,
+          fontSize: 16,
+        ),
+      ),
+    );
+  }
+
+  void _editText(BuildContext context) {
+    final textController = TextEditingController(text: widget.stroke.text);
+    
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Edit Text'),
+          content: TextField(
+            controller: textController,
+            decoration: const InputDecoration(
+              hintText: 'Enter text...',
+            ),
+            autofocus: true,
+            maxLines: null,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  widget.stroke.text = textController.text;
+                });
+                Navigator.of(context).pop();
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

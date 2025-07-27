@@ -11,40 +11,50 @@ import 'package:path/path.dart';
 
 class DatabaseContext {
   static Database? _database;
-  
+
   static Future<Database> get database async {
     if (_database != null) return _database!;
-    
+
     // Initialize FFI for desktop platforms
     if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
     }
-    
+
     _database = await _initDatabase();
     return _database!;
   }
-  
+
   static Future<Database> _initDatabase() async {
     String path = join(await getDatabasesPath(), 'memoria.db');
     print("Database path: $path");
-    
+
     return await openDatabase(
       path,
-      version: 1,
-      onOpen: (db) => {
-        _createTables(db, 1)
-      },
+      version: 2, // Bumped version for migration
+      onOpen: (db) => _createTables(db, 2),
       onConfigure: (db) async {
         // Enable foreign key constraints
         await db.execute('PRAGMA foreign_keys = ON');
       },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await _migrateV1toV2(db);
+        }
+      },
     );
   }
-  
+
   static Future<void> _createTables(Database db, int version) async {
-    // If in debug mode, drop all tables before creating them
-    
+    // Create ASSETS table
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ASSETS (
+        AID INTEGER PRIMARY KEY AUTOINCREMENT,
+        TYPE TEXT NOT NULL,
+        DATA BLOB NOT NULL
+      )
+    ''');
+
     // Create main STROKES table
     await db.execute('''
       CREATE TABLE IF NOT EXISTS STROKES (
@@ -53,7 +63,7 @@ class DatabaseContext {
         SID TEXT NOT NULL UNIQUE
       )
     ''');
-    
+
     // Create stroke type tables with common structure
     // POLYLINE_STROKES table
     await db.execute('''
@@ -82,8 +92,9 @@ class DatabaseContext {
       BOUNDING_BOX_LEFT REAL NOT NULL,
       BOUNDING_BOX_WIDTH REAL NOT NULL,
       BOUNDING_BOX_HEIGHT REAL NOT NULL,
-      IMAGE_DATA BLOB NOT NULL,
-      FOREIGN KEY (SID) REFERENCES STROKES (SID) ON DELETE CASCADE
+      ASSET_AID INTEGER NOT NULL,
+      FOREIGN KEY (SID) REFERENCES STROKES (SID) ON DELETE CASCADE,
+      FOREIGN KEY (ASSET_AID) REFERENCES ASSETS (AID) ON DELETE CASCADE
       )
     ''');
 
@@ -103,21 +114,91 @@ class DatabaseContext {
     ''');
   }
 
+  static Future<void> _migrateV1toV2(Database db) async {
+    // Migration from v1 to v2
+    // 1. Create ASSETS table
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ASSETS (
+        AID INTEGER PRIMARY KEY AUTOINCREMENT,
+        TYPE TEXT NOT NULL,
+        DATA BLOB NOT NULL
+      )
+    ''');
+
+    // 2. Create new IMAGE_STROKES table
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS IMAGE_STROKES_V2 (
+      SID TEXT PRIMARY KEY NOT NULL,
+      TRANSFORMATION_MATRIX BLOB NOT NULL,
+      BOUNDING_BOX BLOB NOT NULL,
+      BOUNDING_BOX_TOP REAL NOT NULL,
+      BOUNDING_BOX_LEFT REAL NOT NULL,
+      BOUNDING_BOX_WIDTH REAL NOT NULL,
+      BOUNDING_BOX_HEIGHT REAL NOT NULL,
+      ASSET_AID INTEGER NOT NULL,
+      FOREIGN KEY (SID) REFERENCES STROKES (SID) ON DELETE CASCADE,
+      FOREIGN KEY (ASSET_AID) REFERENCES ASSETS (AID) ON DELETE CASCADE
+      )
+    ''');
+
+    // 3. Migrate existing IMAGE_STROKES data
+    final oldImages = await db.query('IMAGE_STROKES');
+    for (final row in oldImages) {
+      final aid = await db.insert('ASSETS', {
+        'TYPE': 'IMAGE',
+        'DATA': row['IMAGE_DATA'],
+      });
+      await db.insert('IMAGE_STROKES_V2', {
+        'SID': row['SID'],
+        'TRANSFORMATION_MATRIX': row['TRANSFORMATION_MATRIX'],
+        'BOUNDING_BOX': row['BOUNDING_BOX'],
+        'BOUNDING_BOX_TOP': row['BOUNDING_BOX_TOP'],
+        'BOUNDING_BOX_LEFT': row['BOUNDING_BOX_LEFT'],
+        'BOUNDING_BOX_WIDTH': row['BOUNDING_BOX_WIDTH'],
+        'BOUNDING_BOX_HEIGHT': row['BOUNDING_BOX_HEIGHT'],
+        'ASSET_AID': aid,
+      });
+    }
+
+    // 4. Clean up old tables
+    await db.execute('DROP TABLE IMAGE_STROKES');
+    await db.execute('ALTER TABLE IMAGE_STROKES_V2 RENAME TO IMAGE_STROKES');
+  }
+
+  // Helper: insert an asset and return its AID
+  static Future<int> _insertAsset(Database db, String type, List<int> data) async {
+    return await db.insert(
+      'ASSETS',
+      {'TYPE': type, 'DATA': data},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
   // Insert a stroke based on its subclass type
   static Future<void> insertStrokeInTable(dynamic stroke) async {
     final db = await database;
     String? type;
     String? table;
+    Map<String, dynamic> strokeData;
 
     if (stroke is PolylineStroke) {
       type = 'POLYLINE';
       table = 'POLYLINE_STROKES';
+      strokeData = await stroke.toDbRecord();
     } else if (stroke is ImageStroke) {
       type = 'IMAGE';
       table = 'IMAGE_STROKES';
+
+      // Split IMAGE_DATA out
+      final raw = await stroke.toDbRecord();
+      final aid = await _insertAsset(db, 'IMAGE', raw['IMAGE_DATA']);
+      raw.remove('IMAGE_DATA');
+      raw['ASSET_AID'] = aid;
+      strokeData = raw;
     } else if (stroke is GenericStrokeState) {
       type = 'GENERIC_WIDGET';
       table = 'GENERIC_WIDGET_STROKES';
+      strokeData = await stroke.toDbRecord();
     } else {
       throw Exception('Unknown stroke subclass: ${stroke.runtimeType}');
     }
@@ -128,22 +209,19 @@ class DatabaseContext {
     ''', [type, stroke.sid]);
 
     // Use INSERT OR REPLACE for stroke type table
-    final strokeData = await stroke.toDbRecord();
     final columns = strokeData.keys.join(', ');
     final placeholders = List.filled(strokeData.length, '?').join(', ');
     
     await db.execute('''
       INSERT OR REPLACE INTO $table ($columns) VALUES ($placeholders)
     ''', strokeData.values.toList());
-    
-    // print("Inserted/Updated stroke of type $type with SID ${stroke.sid} into $table");
   }
 
   static Future<dynamic> _createGenericFromSubtype(String subtype, Map<String, dynamic> result) async {
     final typeMap = {
       'TEXT_WIDGET': TextWidgetStroke
     };
-    return (typeMap[subtype] as Stroke).createFromDbRecord(result);
+    return (typeMap[subtype] as BaseStroke).createFromDbRecord(result);
   }
 
   // Retrieve a stroke by SID, switching on subclass type
@@ -162,17 +240,21 @@ class DatabaseContext {
       final result = await db.query('POLYLINE_STROKES', where: 'SID = ?', whereArgs: [sid], limit: 1);
       if (result.isNotEmpty) return PolylineStroke.fromDbRecord(result.first);
     } else if (type == 'IMAGE') {
-      final result = await db.query('IMAGE_STROKES', where: 'SID = ?', whereArgs: [sid], limit: 1);
+      final result = await db.rawQuery('''
+        SELECT i.*, a.DATA AS IMAGE_DATA
+        FROM IMAGE_STROKES i
+        JOIN ASSETS a ON a.AID = i.ASSET_AID
+        WHERE i.SID = ?
+      ''', [sid]);
       if (result.isNotEmpty) return ImageStroke.fromDbRecord(result.first);
     } else if (type == 'GENERIC_WIDGET') {
       final result = await db.query('GENERIC_WIDGET_STROKES', where: 'SID = ?', whereArgs: [sid], limit: 1);
-      if (result.isNotEmpty) return _createGenericFromSubtype(result.first['subtype'] as String, result.first);
-    }  else {
+      if (result.isNotEmpty) return _createGenericFromSubtype(result.first['SUB_TYPE'] as String, result.first);
+    } else {
       throw Exception('Unknown stroke type: $type');
     }
     return null;
   }
-
 
   // Update a stroke by SID, switching on subclass type
   static Future<int> updateStrokeInTable(String sid, dynamic stroke) async {
@@ -216,12 +298,13 @@ class DatabaseContext {
       
       UNION ALL
       
-      SELECT SID, 'IMAGE' as STROKE_TYPE, TRANSFORMATION_MATRIX, BOUNDING_BOX_TOP, BOUNDING_BOX_LEFT,
-             BOUNDING_BOX_WIDTH, BOUNDING_BOX_HEIGHT, BOUNDING_BOX, NULL as STROKE_WIDTH, NULL as COLOR, NULL as POINTS,
-             IMAGE_DATA, NULL as WIDGET_STATE, NULL as SUB_TYPE
-      FROM IMAGE_STROKES
-      WHERE BOUNDING_BOX_LEFT < ? AND (BOUNDING_BOX_LEFT + BOUNDING_BOX_WIDTH) > ? AND
-            BOUNDING_BOX_TOP < ? AND (BOUNDING_BOX_TOP + BOUNDING_BOX_HEIGHT) > ?
+      SELECT i.SID, 'IMAGE' as STROKE_TYPE, i.TRANSFORMATION_MATRIX, i.BOUNDING_BOX_TOP, i.BOUNDING_BOX_LEFT,
+             i.BOUNDING_BOX_WIDTH, i.BOUNDING_BOX_HEIGHT, i.BOUNDING_BOX, NULL as STROKE_WIDTH, NULL as COLOR, NULL as POINTS,
+             a.DATA as IMAGE_DATA, NULL as WIDGET_STATE, NULL as SUB_TYPE
+      FROM IMAGE_STROKES i
+      JOIN ASSETS a ON a.AID = i.ASSET_AID
+      WHERE i.BOUNDING_BOX_LEFT < ? AND (i.BOUNDING_BOX_LEFT + i.BOUNDING_BOX_WIDTH) > ? AND
+            i.BOUNDING_BOX_TOP < ? AND (i.BOUNDING_BOX_TOP + i.BOUNDING_BOX_HEIGHT) > ?
       
       UNION ALL
       
@@ -248,8 +331,9 @@ class DatabaseContext {
         } else if (strokeType == 'IMAGE') {
           stroke = await ImageStroke.fromDbRecord(result);
         } else if (strokeType == 'GENERIC_WIDGET') {
-        stroke = await _createGenericFromSubtype(result['SUB_TYPE'] as String, result);
-      }} catch(err) {
+          stroke = await _createGenericFromSubtype(result['SUB_TYPE'] as String, result);
+        }
+      } catch(err) {
         print('Error creating stroke from DB record: $err for type $strokeType');
         continue; // Skip this stroke if there's an error
       }
