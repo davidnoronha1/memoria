@@ -1,0 +1,142 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:desktop_drop/desktop_drop.dart';
+import 'dart:ui' as ui;
+import 'package:memoria/strokes/image.dart';
+import 'package:cross_file/cross_file.dart';
+import 'package:memoria/ctx.dart';
+
+class InteractionHandler extends StatefulWidget {
+  final Widget child;
+  final Context ctx;
+  final VoidCallback onUpdate;
+
+  const InteractionHandler({
+    super.key,
+    required this.child,
+    required this.ctx,
+    required this.onUpdate,
+  });
+
+  @override
+  State<InteractionHandler> createState() => _InteractionHandlerState();
+}
+
+class _InteractionHandlerState extends State<InteractionHandler> {
+  bool _isDragging = false;
+  bool _isRightClickPanning = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return DropTarget(
+      onDragDone: _handleFileDrop,
+      onDragEntered: (_) => setState(() => _isDragging = true),
+      onDragExited: (_) => setState(() => _isDragging = false),
+      child: Listener(
+        onPointerSignal: (event) {
+          if (event is PointerScrollEvent) _handleZoom(event);
+        },
+        onPointerDown: (event) {
+          if (event.kind == PointerDeviceKind.mouse &&
+              event.buttons == kSecondaryMouseButton) {
+            _isRightClickPanning = true;
+          }
+        },
+        onPointerUp: (event) {
+          if (event.kind == PointerDeviceKind.mouse) {
+            _isRightClickPanning = false;
+          }
+        },
+        onPointerMove: (event) {
+          if (_isRightClickPanning) {
+            setState(() {
+              widget.ctx.offset += event.delta;
+            });
+            widget.onUpdate();
+          }
+        },
+        child: GestureDetector(
+          onPanStart: (details) {
+            if (!_isRightClickPanning) {
+              widget.ctx.selectedTool
+                  .onPanStart(widget.ctx, details.localPosition, widget.ctx.toCanvas(details.localPosition));
+              widget.onUpdate();
+            }
+          },
+          onPanUpdate: (details) {
+            if (!_isRightClickPanning) {
+              widget.ctx.selectedTool
+                  .onPanUpdate(widget.ctx, details.localPosition, widget.ctx.toCanvas(details.localPosition));
+              widget.onUpdate();
+            }
+          },
+          onPanEnd: (_) {
+            if (!_isRightClickPanning) {
+              widget.ctx.selectedTool.onPanEnd(widget.ctx);
+              widget.onUpdate();
+            }
+          },
+          child: Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: _isDragging
+                ? BoxDecoration(
+                    border: Border.all(color: Colors.blue, width: 2),
+                    color: Colors.blue.withOpacity(0.1),
+                  )
+                : null,
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Offset get offset => widget.ctx.offset;
+  double get scale => widget.ctx.scale;
+
+  void _handleZoom(PointerScrollEvent event) {
+    const zoomFactor = 1.1;
+    final mousePos = event.localPosition;
+    final delta = event.scrollDelta.dy;
+    final zoomIn = delta < 0;
+    final scaleChange = zoomIn ? zoomFactor : (1 / zoomFactor);
+
+    final focalCanvas = (mousePos - widget.ctx.offset) / widget.ctx.scale;
+
+    setState(() {
+      widget.ctx.scale *= scaleChange;
+      widget.ctx.offset = mousePos - focalCanvas * widget.ctx.scale;
+    });
+    widget.onUpdate();
+  }
+
+  Future<void> _handleFileDrop(DropDoneDetails detail) async {
+    for (final file in detail.files) {
+      if (_isImageFile(file.path)) {
+        await _createImageStroke(widget.ctx.toCanvas(detail.localPosition), file);
+      }
+    }
+    setState(() => _isDragging = false);
+    widget.onUpdate();
+  }
+
+  bool _isImageFile(String path) {
+    final ext = path.toLowerCase().split('.').last;
+    return ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp'].contains(ext);
+  }
+
+  Future<void> _createImageStroke(Offset position, XFile file) async {
+    try {
+      final bytes = await file.readAsBytes();
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      final image = frame.image;
+
+      final imageStroke = ImageStroke(topLeft: position, image: image);
+      widget.ctx.finalizeStroke(imageStroke);
+    } catch (e) {
+      print('Error loading image: $e');
+    }
+  }
+}

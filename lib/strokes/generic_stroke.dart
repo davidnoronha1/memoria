@@ -1,16 +1,36 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
 
-class Stroke {
-  Matrix4? transformationMatrix;
+import 'package:flutter/foundation.dart';
+import 'package:memoria/strokes/stroke.dart';
+import 'package:memoria/utils/bin.dart';
+import 'package:vector_math/vector_math_64.dart' show Matrix4;
 
-  Stroke({this.transformationMatrix});
+typedef FromJSONInnerStateFn = Future<dynamic> Function(String, Rect, Matrix4, String);
 
-  void draw(Canvas canvas) {
-    // This method should be implemented by subclasses
-    throw UnimplementedError('draw() must be implemented by subclasses');
+mixin GenericStrokeState on Stroke {
+  /// Returns the inner state of the widget stroke, which can be used for serialization.
+  Future<String> getJSONInnerState();
+
+  /// Creates a new instance of the stroke from the inner state.
+  FromJSONInnerStateFn? fromJSONInnerStateFn;
+
+  @nonVirtual
+  Future<dynamic> fromDbRecord(Map<String, dynamic> input) async {
+    if (fromJSONInnerStateFn == null) {
+      throw new Exception("no fromStateFn defined ${this.runtimeType}");
+    }
+    return await fromJSONInnerStateFn!(input['SID'],
+     BinaryUtils.rectFromBlob(input['BOUNDING_BOX']), BinaryUtils.matrixFromBlob(input['TRANSFORMATION_MATRIX']), input['WIDGET_STATE']);
   }
 
-  // Add a default isErased property
-  bool get isErased => false;
+  @override
+  @nonVirtual
+  Future<Map<String, dynamic>> innerStateToDbRecord() async {
+    return {
+      
+      'WIDGET_STATE': await getJSONInnerState(),
+      'SUB_TYPE': strokeType,
+
+    };
+  }
 }
