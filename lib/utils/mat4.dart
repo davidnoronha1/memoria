@@ -1,9 +1,11 @@
+import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:memoria/utils/bin.dart' show BinaryUtils;
 import 'package:vector_math/vector_math_64.dart';
 import 'dart:math' as math;
 
-class TransformUtils {
+class MatrixUtils {
   
   /// Extracts only the translation component from a Matrix4 and returns a new Matrix4
   static Matrix4 extractTranslation(Matrix4 matrix) {
@@ -98,4 +100,16 @@ class TransformUtils {
     var invMat = Matrix4.inverted(mat);
     return transformRect(rect, invMat);
   }
+}
+
+extension MatrixUtilsExt on Matrix4 {
+  Matrix4 get rotationMatrix => MatrixUtils.extractRotation(this);
+  Matrix4 get scaleMatrix => MatrixUtils.extractScale(this);
+  Rect transformRect(Rect rect) => MatrixUtils.transformRect(rect, this);
+  Rect untransformRect(Rect rect) => MatrixUtils.untransformRect(rect, this);
+  double get scaleX => MatrixUtils.getScaleX(this);
+  double get scaleY => MatrixUtils.getScaleY(this);
+  double get zRotation => MatrixUtils.getZRotationFromMatrix4(this);
+  Matrix4 get translationMatrix => MatrixUtils.extractTranslation(this);
+  Uint8List get asBlob => BinaryUtils.matrixToBlob(this);
 }

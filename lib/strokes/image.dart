@@ -3,15 +3,10 @@ import 'dart:typed_data';
 import 'dart:ui';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:memoria/ctx.dart';
-import 'package:memoria/db/database.dart';
 import 'package:memoria/utils/bin.dart';
-import 'package:memoria/utils/mat4.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 import 'dart:math' as math;
 import 'package:memoria/strokes/stroke.dart';
-import 'package:memoria/utils/math.dart';
 
 /// A Stroke implementation that renders an image with transform support
 class ImageStroke extends BaseStroke {

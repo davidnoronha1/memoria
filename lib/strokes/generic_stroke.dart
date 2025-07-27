@@ -15,12 +15,8 @@ mixin GenericStrokeState on BaseStroke {
   FromJSONInnerStateFn? fromJSONInnerStateFn;
 
 
-  @nonVirtual
-  Future<dynamic> fromDbRecord(Map<String, dynamic> input) async {
-    assert(fromJSONInnerStateFn != null, 'fromJSONInnerStateFn must be set for GenericStrokeState subclasses (for ${this.runtimeType})');
-    return await fromJSONInnerStateFn!(input['SID'],
-     BinaryUtils.rectFromBlob(input['BOUNDING_BOX']), BinaryUtils.matrixFromBlob(input['TRANSFORMATION_MATRIX']), input['WIDGET_STATE']);
-  }
+  // @nonVirtual
+  
 
   @override
   @nonVirtual

@@ -7,7 +7,7 @@ import 'package:memoria/app/interaction_handler.dart';
 
 class DrawingCanvas extends StatefulWidget {
   final Context ctx = Context();
-  DrawingCanvas({Key? key}) : super(key: key);
+  DrawingCanvas({super.key});
 
   @override
   State<DrawingCanvas> createState() => _DrawingCanvasState(ctx);

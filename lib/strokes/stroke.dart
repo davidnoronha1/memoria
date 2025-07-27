@@ -18,7 +18,7 @@ abstract class BaseStroke {
   final String sid;
 
   BaseStroke(this.boundingBox, { String? sid }) : sid = sid ?? Ulid().toString() {
-    assert(fromDbFn != null, 'fromDbFn must be set for BaseStroke subclasses (for ${this.runtimeType})');
+    // assert(fromDbFn != null, 'fromDbFn must be set for BaseStroke subclasses (for ${this.runtimeType})');
     assert(strokeType != '<undefined>', 'strokeType must be set for BaseStroke subclasses (for ${this.runtimeType})');  
   }
 
@@ -33,9 +33,9 @@ abstract class BaseStroke {
 
   @nonVirtual
   Rect getVisualBoundingBox() {
-    return TransformUtils.transformRect(
+    return transformationMatrix.transformRect(
       getUntransformedBoundingBox(),
-      transformationMatrix
+      // transformationMatrix
     );
   }
 
@@ -62,12 +62,4 @@ abstract class BaseStroke {
   }
 
   final String strokeType = '<undefined>';
-
-  FromDbRecordFn? fromDbFn;
-  Future<dynamic> createFromDbRecord(Map<String, dynamic> record) async {
-    if (fromDbFn == null) {
-      throw Exception('fromDb is not set for this stroke type ${runtimeType}');
-    }
-    return fromDbFn!(record);
-  }
 }

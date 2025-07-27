@@ -21,7 +21,9 @@ class TextWidgetStroke extends WidgetStroke with GenericStrokeState {
     ), 
     Rect.fromLTWH(position.dx, position.dy, size.dx, size.dy), 
     sid: sid
-  );
+  ) {
+    // this.cre
+  }
 
   @override
   Widget get innerWidget {
@@ -37,6 +39,13 @@ class TextWidgetStroke extends WidgetStroke with GenericStrokeState {
     final data = jsonDecode(json);
     final text = data['text'] as String;
     return TextWidgetStroke(text, bb.topLeft, size: Offset(bb.width, bb.height), sid: sid);
+  }
+
+  static Future<dynamic> fromDbRecord(Map<String, dynamic> input) async {
+    // assert(fromJSONInnerStateFn != null, 'fromJSONInnerStateFn must be set for GenericStrokeState subclasses (for ${this.runtimeType})');
+    return await fromJSONInnerState(input['SID'],
+     BinaryUtils.rectFromBlob(input['BOUNDING_BOX']), BinaryUtils.matrixFromBlob(input['TRANSFORMATION_MATRIX']), input['WIDGET_STATE']);
+    // this.crea
   }
 
   @override

@@ -17,18 +17,12 @@ abstract class WidgetStroke extends BaseStroke {
   void applyTransformationMatrix(Context ctx, vm.Matrix4 mat) {
     vm.Vector3 translation = vm.Vector3.zero(); vm.Quaternion rotation = vm.Quaternion.identity(); vm.Vector3 scale = vm.Vector3.zero();
     mat.decompose(translation, rotation, scale);
-
-    boundingBox = TransformUtils.transformRect(
+    
+    boundingBox = mat.transformRect(
       boundingBox,
-      mat
+      // mat
     );
     
     ctx.renderRenderCanvas?.markNeedsLayout(); 
   }
-
-  @override
-  void finalizeStroke() {}
-    // For widgets, we can use the widget's bounding box to check if the point is
-
-  
 }

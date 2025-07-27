@@ -12,6 +12,7 @@ import 'package:memoria/tools/transform.dart' as tools;
 import 'package:memoria/tools/tool.dart';
 import 'package:memoria/strokes/stroke.dart';
 import 'package:flutter/material.dart';
+import 'package:memoria/utils/mat4.dart';
 
 typedef CanvasOffset = Offset;
 typedef ScreenOffset = Offset;
@@ -33,10 +34,16 @@ class Context {
 
   Context() {
     toolsList.addAll([ selectedTool, Eraser(), tools.Transform(), AddObjectTool() ]);
-    _startAutoSave();
+    // _startAutoSave();
     _loadInitialStrokes();
   }
 
+  Rect get viewportRect {
+    final mat = Matrix4.identity()
+      ..translate(offset.dx, offset.dy)
+      ..scale(scale, scale);
+    return mat.transformRect(Rect.fromLTWH(0, 0, renderRenderCanvas?.size.width ?? 0, renderRenderCanvas?.size.height ?? 0));
+  }
 
   bool get isTransformToolActive {
     return selectedTool is tools.Transform;

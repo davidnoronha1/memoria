@@ -5,6 +5,8 @@ import 'package:memoria/strokes/image.dart';
 import 'package:memoria/strokes/polyline.dart';
 import 'package:memoria/strokes/stroke.dart';
 import 'package:memoria/strokes/text_widget_stroke.dart';
+import 'package:memoria/strokes/widget_stroke.dart';
+import 'package:memoria/utils/bin.dart' show BinaryUtils;
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:path/path.dart';
@@ -13,6 +15,7 @@ class DatabaseContext {
   static Database? _database;
 
   static Future<Database> get database async {
+    // BaseStroke.createFromDBRecord()
     if (_database != null) return _database!;
 
     // Initialize FFI for desktop platforms
@@ -175,7 +178,7 @@ class DatabaseContext {
   }
 
   // Insert a stroke based on its subclass type
-  static Future<void> insertStrokeInTable(dynamic stroke) async {
+  static Future<void> insertStrokeInTable(BaseStroke stroke) async {
     final db = await database;
     String? type;
     String? table;
@@ -212,6 +215,8 @@ class DatabaseContext {
     final columns = strokeData.keys.join(', ');
     final placeholders = List.filled(strokeData.length, '?').join(', ');
     
+    print('inserted ${stroke.runtimeType} [${stroke.sid}] in db');
+
     await db.execute('''
       INSERT OR REPLACE INTO $table ($columns) VALUES ($placeholders)
     ''', strokeData.values.toList());
@@ -219,9 +224,13 @@ class DatabaseContext {
 
   static Future<dynamic> _createGenericFromSubtype(String subtype, Map<String, dynamic> result) async {
     final typeMap = {
-      'TEXT_WIDGET': TextWidgetStroke
+      'TEXT_WIDGET': TextWidgetStroke.fromDbRecord
     };
-    return (typeMap[subtype] as BaseStroke).createFromDbRecord(result);
+    if (!typeMap.containsKey(subtype)) {
+      throw Exception('Unknown generic widget subtype: $subtype');
+    }
+    // print("${typeMa}")
+    return (typeMap[subtype]!)(result);
   }
 
   // Retrieve a stroke by SID, switching on subclass type
@@ -331,10 +340,12 @@ class DatabaseContext {
         } else if (strokeType == 'IMAGE') {
           stroke = await ImageStroke.fromDbRecord(result);
         } else if (strokeType == 'GENERIC_WIDGET') {
+          print(result);
           stroke = await _createGenericFromSubtype(result['SUB_TYPE'] as String, result);
         }
-      } catch(err) {
-        print('Error creating stroke from DB record: $err for type $strokeType');
+      } catch(err, st) {
+        print('Error creating stroke from DB record: $err [for type $strokeType]');
+        print(st);
         continue; // Skip this stroke if there's an error
       }
       
