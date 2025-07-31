@@ -1,13 +1,11 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:memoria/ctx.dart' as app_ctx;
 import 'package:memoria/strokes/generic_stroke.dart';
 import 'package:memoria/strokes/image.dart';
 import 'package:memoria/strokes/polyline.dart';
 import 'package:memoria/strokes/stroke.dart';
 import 'package:memoria/strokes/text_widget_stroke.dart';
-import 'package:memoria/strokes/widget_stroke.dart';
-import 'package:memoria/utils/bin.dart' show BinaryUtils;
-import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:path/path.dart';
 
@@ -39,12 +37,7 @@ class DatabaseContext {
       onConfigure: (db) async {
         // Enable foreign key constraints
         await db.execute('PRAGMA foreign_keys = ON');
-      },
-      onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 2) {
-          await _migrateV1toV2(db);
-        }
-      },
+      }
     );
   }
 
@@ -54,7 +47,10 @@ class DatabaseContext {
       CREATE TABLE IF NOT EXISTS ASSETS (
         AID INTEGER PRIMARY KEY AUTOINCREMENT,
         TYPE TEXT NOT NULL,
-        DATA BLOB NOT NULL
+        MIMETYPE TEXT NOT NULL,
+        FILENAME TEXT,
+        DATA BLOB NOT NULL,
+        CREATED_AT INTEGER NOT NULL
       )
     ''');
 
@@ -117,68 +113,32 @@ class DatabaseContext {
     ''');
   }
 
-  static Future<void> _migrateV1toV2(Database db) async {
-    // Migration from v1 to v2
-    // 1. Create ASSETS table
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS ASSETS (
-        AID INTEGER PRIMARY KEY AUTOINCREMENT,
-        TYPE TEXT NOT NULL,
-        DATA BLOB NOT NULL
-      )
-    ''');
-
-    // 2. Create new IMAGE_STROKES table
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS IMAGE_STROKES_V2 (
-      SID TEXT PRIMARY KEY NOT NULL,
-      TRANSFORMATION_MATRIX BLOB NOT NULL,
-      BOUNDING_BOX BLOB NOT NULL,
-      BOUNDING_BOX_TOP REAL NOT NULL,
-      BOUNDING_BOX_LEFT REAL NOT NULL,
-      BOUNDING_BOX_WIDTH REAL NOT NULL,
-      BOUNDING_BOX_HEIGHT REAL NOT NULL,
-      ASSET_AID INTEGER NOT NULL,
-      FOREIGN KEY (SID) REFERENCES STROKES (SID) ON DELETE CASCADE,
-      FOREIGN KEY (ASSET_AID) REFERENCES ASSETS (AID) ON DELETE CASCADE
-      )
-    ''');
-
-    // 3. Migrate existing IMAGE_STROKES data
-    final oldImages = await db.query('IMAGE_STROKES');
-    for (final row in oldImages) {
-      final aid = await db.insert('ASSETS', {
-        'TYPE': 'IMAGE',
-        'DATA': row['IMAGE_DATA'],
-      });
-      await db.insert('IMAGE_STROKES_V2', {
-        'SID': row['SID'],
-        'TRANSFORMATION_MATRIX': row['TRANSFORMATION_MATRIX'],
-        'BOUNDING_BOX': row['BOUNDING_BOX'],
-        'BOUNDING_BOX_TOP': row['BOUNDING_BOX_TOP'],
-        'BOUNDING_BOX_LEFT': row['BOUNDING_BOX_LEFT'],
-        'BOUNDING_BOX_WIDTH': row['BOUNDING_BOX_WIDTH'],
-        'BOUNDING_BOX_HEIGHT': row['BOUNDING_BOX_HEIGHT'],
-        'ASSET_AID': aid,
-      });
-    }
-
-    // 4. Clean up old tables
-    await db.execute('DROP TABLE IMAGE_STROKES');
-    await db.execute('ALTER TABLE IMAGE_STROKES_V2 RENAME TO IMAGE_STROKES');
-  }
-
   // Helper: insert an asset and return its AID
-  static Future<int> _insertAsset(Database db, String type, List<int> data) async {
+  static Future<int> _insertAsset(Database db, String type, String mimetype, String? filename, Uint8List data) async {
     return await db.insert(
       'ASSETS',
-      {'TYPE': type, 'DATA': data},
+      {
+        'TYPE': type,
+        'MIMETYPE': mimetype,
+        'FILENAME': filename,
+        'DATA': data,
+        'CREATED_AT': DateTime.now().millisecondsSinceEpoch,
+      },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
+  static Future<int> insertAsset(String type, String mimetype, String? filename, Uint8List data) async {
+    return _insertAsset(await database, type, mimetype, filename, data);
+  }
+
   // Insert a stroke based on its subclass type
   static Future<void> insertStrokeInTable(BaseStroke stroke) async {
+    if (stroke.isTransient) {
+      print("Trying to save a transient widget (this is wrong)");
+      print(StackTrace.current);
+      return;
+    }
     final db = await database;
     String? type;
     String? table;
@@ -194,7 +154,7 @@ class DatabaseContext {
 
       // Split IMAGE_DATA out
       final raw = await stroke.toDbRecord();
-      final aid = await _insertAsset(db, 'IMAGE', raw['IMAGE_DATA']);
+      final aid = await _insertAsset(db, 'IMAGE', 'image/jpeg', null, raw['IMAGE_DATA']);
       raw.remove('IMAGE_DATA');
       raw['ASSET_AID'] = aid;
       strokeData = raw;
@@ -332,7 +292,7 @@ class DatabaseContext {
     for (final result in results) {
       dynamic stroke;
       final String strokeType = result['STROKE_TYPE'] as String;
-      print('Found stroke of type $strokeType with SID ${result['SID']}');
+      // print('Found stroke of type $strokeType with SID ${result['SID']}');
 
       try {
         if (strokeType == 'POLYLINE') {
@@ -340,7 +300,7 @@ class DatabaseContext {
         } else if (strokeType == 'IMAGE') {
           stroke = await ImageStroke.fromDbRecord(result);
         } else if (strokeType == 'GENERIC_WIDGET') {
-          print(result);
+          // print(result);
           stroke = await _createGenericFromSubtype(result['SUB_TYPE'] as String, result);
         }
       } catch(err, st) {
@@ -355,5 +315,50 @@ class DatabaseContext {
     }
     
     return loadedStrokes;
+  }
+
+  // Asset Management Methods
+  static Future<int> insertPdfDocument(String filename, Uint8List data) async {
+    return await _insertAsset(await database, 'PDF', 'application/pdf', filename, data);
+  }
+
+  static Future<Map<String, dynamic>?> getAsset(int aid) async {
+    final db = await database;
+    final results = await db.query(
+      'ASSETS',
+      where: 'AID = ?',
+      whereArgs: [aid],
+      limit: 1,
+    );
+    return results.isNotEmpty ? results.first : null;
+  }
+
+  static Future<List<Map<String, dynamic>>> getAssetsByType(String type) async {
+    final db = await database;
+    return await db.query(
+      'ASSETS', 
+      where: 'TYPE = ?', 
+      whereArgs: [type],
+      orderBy: 'CREATED_AT DESC'
+    );
+  }
+
+  static Future<List<Map<String, dynamic>>> getAssetsByMimetype(String mimetype) async {
+    final db = await database;
+    return await db.query(
+      'ASSETS', 
+      where: 'MIMETYPE = ?', 
+      whereArgs: [mimetype],
+      orderBy: 'CREATED_AT DESC'
+    );
+  }
+
+  static Future<int> deleteAsset(int aid) async {
+    final db = await database;
+    return await db.delete('ASSETS', where: 'AID = ?', whereArgs: [aid]);
+  }
+
+  static Future<int> deletePdfDocument(int aid) async {
+    return await deleteAsset(aid);
   }
 }

@@ -65,7 +65,7 @@ class ImageStroke extends BaseStroke {
     final stroke = ImageStroke(topLeft: boundingBox.topLeft, image: image, sid: d['SID']);
     stroke.boundingBox = boundingBox;
     stroke.transformationMatrix = transformationMatrix;
-    print("Loaded ImageStroke from DB with SID: ${stroke.sid}, boundingBox: $boundingBox");
+    // print("Loaded ImageStroke from DB with SID: ${stroke.sid}, boundingBox: $boundingBox");
     return stroke;
   }
 

@@ -5,17 +5,20 @@ import 'dart:ui' as ui;
 import 'package:memoria/strokes/image.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:memoria/ctx.dart';
+import 'package:memoria/db/database.dart';
 
 class InteractionHandler extends StatefulWidget {
   final Widget child;
   final Context ctx;
   final VoidCallback onUpdate;
+  final Function(int assetId)? onPdfDropped;
 
   const InteractionHandler({
     super.key,
     required this.child,
     required this.ctx,
     required this.onUpdate,
+    this.onPdfDropped,
   });
 
   @override
@@ -45,6 +48,7 @@ class _InteractionHandlerState extends State<InteractionHandler> {
         onPointerUp: (event) {
           if (event.kind == PointerDeviceKind.mouse) {
             _isRightClickPanning = false;
+            widget.ctx.onViewportChanged();
           }
         },
         onPointerMove: (event) {
@@ -108,6 +112,7 @@ class _InteractionHandlerState extends State<InteractionHandler> {
       widget.ctx.scale *= scaleChange;
       widget.ctx.offset = mousePos - focalCanvas * widget.ctx.scale;
     });
+    widget.ctx.onViewportChanged();
     widget.onUpdate();
   }
 
@@ -115,6 +120,8 @@ class _InteractionHandlerState extends State<InteractionHandler> {
     for (final file in detail.files) {
       if (_isImageFile(file.path)) {
         await _createImageStroke(widget.ctx.toCanvas(detail.localPosition), file);
+      } else if (_isPdfFile(file.path)) {
+        await _handlePdfDrop(file);
       }
     }
     setState(() => _isDragging = false);
@@ -124,6 +131,29 @@ class _InteractionHandlerState extends State<InteractionHandler> {
   bool _isImageFile(String path) {
     final ext = path.toLowerCase().split('.').last;
     return ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp'].contains(ext);
+  }
+
+  bool _isPdfFile(String path) {
+    final ext = path.toLowerCase().split('.').last;
+    return ext == 'pdf';
+  }
+
+  Future<void> _handlePdfDrop(XFile file) async {
+    try {
+      final bytes = await file.readAsBytes();
+      final filename = file.name;
+      
+      // Save to database and get the asset ID
+      final assetId = await DatabaseContext.insertAsset('PDF', 'application/pdf', filename, bytes);
+      
+      // Notify parent widget with the asset ID
+      
+      widget.onPdfDropped?.call(assetId);
+      
+      print('PDF saved with asset ID: $assetId, filename: $filename (${bytes.length} bytes)');
+    } catch (e) {
+      print('Error handling PDF drop: $e');
+    }
   }
 
   Future<void> _createImageStroke(Offset position, XFile file) async {

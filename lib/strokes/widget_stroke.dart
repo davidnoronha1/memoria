@@ -1,14 +1,15 @@
-import 'package:flutter/material.dart' as vm;
 import 'package:flutter/widgets.dart';
 import 'package:memoria/ctx.dart';
 import 'package:memoria/strokes/stroke.dart';
-import 'package:memoria/utils/bin.dart';
 import 'package:memoria/utils/mat4.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 
 abstract class WidgetStroke extends BaseStroke {
   final Widget innerWidget;
   WidgetStroke(this.innerWidget, Rect bb, { String? sid }): super(bb, sid: sid);
+
+  @override
+  void draw(Canvas canvas, Size size) {}
 
   @override
   bool get isWidget => true;

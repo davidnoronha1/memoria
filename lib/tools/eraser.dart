@@ -35,16 +35,16 @@ class Eraser extends Tool  {
   }
 
   @override
-  void onPanStart(Context ctx, Offset position, CanvasOffset _canvasPos) {
+  void onPanStart(Context ctx, Offset position, CanvasOffset canvasPos) {
     eraserPath.clear();
-    eraserPath.add(_canvasPos);
-    _eraseAtPosition(ctx, _canvasPos);
+    eraserPath.add(canvasPos);
+    _eraseAtPosition(ctx, canvasPos);
   }
 
   @override
-  void onPanUpdate(Context ctx, Offset position, CanvasOffset _canvasPos) {
-    eraserPath.add(_canvasPos);
-    _eraseAtPosition(ctx, _canvasPos);
+  void onPanUpdate(Context ctx, Offset position, CanvasOffset canvasPos) {
+    eraserPath.add(canvasPos);
+    _eraseAtPosition(ctx, canvasPos);
   }
 
   @override

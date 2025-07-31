@@ -29,20 +29,20 @@ class Pencil extends Tool {
   }
 
   @override
-  void onPanStart(Context ctx, Offset position, CanvasOffset _canvasPos) {
+  void onPanStart(Context ctx, Offset position, CanvasOffset canvasPos) {
     // Start a new stroke using modifiers for color and width
     currentStroke = PolylineStroke(
-      [_canvasPos],
+      [canvasPos],
       ctx.modifiers.strokeColor,
       ctx.modifiers.strokeWidth,
     );
   }
 
   @override
-  void onPanUpdate(Context ctx, Offset position, CanvasOffset _canvasPos) {
+  void onPanUpdate(Context ctx, Offset position, CanvasOffset canvasPos) {
     // Add point to current stroke
     if (currentStroke != null) {
-      currentStroke!.points.add(_canvasPos);
+      currentStroke!.points.add(canvasPos);
     }
   }
 

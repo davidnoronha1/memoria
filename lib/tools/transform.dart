@@ -32,19 +32,19 @@ class Transform extends Tool {
   }
 
   @override
-  void onPanStart(Context ctx, Offset position, CanvasOffset _canvasPos) {
+  void onPanStart(Context ctx, Offset position, CanvasOffset canvasPos) {
     if (selectedStroke != null) {
-      final handleHit = _getNearestHandle(ctx, _canvasPos);
+      final handleHit = _getNearestHandle(ctx, canvasPos);
       if (handleHit != null) {
         print("Handle hit: $handleHit");
         currentOperation = handleHit;
-        initialCanvasPosition = _canvasPos;
+        initialCanvasPosition = canvasPos;
         initialScreenPosition = position; // Store initial screen position for reference
         return;
       }
     }
 
-    if (!_selectStrokes(ctx, _canvasPos)) {
+    if (!_selectStrokes(ctx, canvasPos)) {
       selectedStroke = null; // Clear selection if no stroke hit
       currentOperation = null; // Reset current operation
     }
@@ -53,10 +53,10 @@ class Transform extends Tool {
   double _angle(Offset p, Offset center) => math.atan2(p.dy - center.dy, p.dx - center.dx);
 
   @override
-  void onPanUpdate(Context ctx, Offset position, CanvasOffset _canvasPos) {
+  void onPanUpdate(Context ctx, Offset position, CanvasOffset canvasPos) {
     // translation
     if (currentOperation == HandleType.translation && selectedStroke != null) {
-      final delta = _canvasPos - initialCanvasPosition!;
+      final delta = canvasPos - initialCanvasPosition!;
       final tmat = selectedStroke!.transformationMatrix.clone();
       
       Vector3 translation = Vector3.zero();
@@ -64,48 +64,47 @@ class Transform extends Tool {
       Vector3 scale = Vector3.zero();
       tmat.decompose(translation, rotation, scale);
       translation += Vector3(delta.dx, delta.dy, 0.0); // Apply translation delta
-      
 
       selectedStroke!.applyTransformationMatrix(ctx, Matrix4.compose(translation, rotation, scale));
-      initialCanvasPosition = _canvasPos; // Update initial position for next update
+      initialCanvasPosition = canvasPos; // Update initial position for next update
     }
 
     // rotation
     if (currentOperation == HandleType.rotation && selectedStroke != null) {
-      final center = selectedStroke!.getUntransformedBoundingBox().center;
-      final angle = _angle(_canvasPos, center) - _angle(initialCanvasPosition!, center);
+      final center = selectedStroke!.untransformedBoundingBox.center;
+      final angle = _angle(canvasPos, center) - _angle(initialCanvasPosition!, center);
       final ntmat = selectedStroke!.transformationMatrix.clone();
       ntmat
         ..translate(center.dx, center.dy) // Translate to origin
         ..rotateZ(angle)
         ..translate(-center.dx, -center.dy); // Translate back to original position
       selectedStroke!.applyTransformationMatrix(ctx, ntmat);
-      initialCanvasPosition = _canvasPos; // Update initial position for next update
+      initialCanvasPosition = canvasPos; // Update initial position for next update
     }
 
     // scaling
     if (currentOperation == HandleType.scaleX && selectedStroke != null) {
-      final center = selectedStroke!.getUntransformedBoundingBox().center;
-      final scaleX = (_canvasPos.dx - center.dx) / (initialCanvasPosition!.dx - center.dx);
+      final center = selectedStroke!.untransformedBoundingBox.center;
+      final scaleX = (canvasPos.dx - center.dx) / (initialCanvasPosition!.dx - center.dx);
       final ntmat = selectedStroke!.transformationMatrix.clone();
       ntmat
         ..translate(center.dx, center.dy) // Translate to origin
         ..scale(scaleX, 1.0) // Scale only in X direction
         ..translate(-center.dx, -center.dy); // Translate back to original position
       selectedStroke!.applyTransformationMatrix(ctx, ntmat);
-      initialCanvasPosition = _canvasPos; // Update initial position for next update
+      initialCanvasPosition = canvasPos; // Update initial position for next update
     }
 
     if (currentOperation == HandleType.scaleY && selectedStroke != null) {
-      final center = selectedStroke!.getUntransformedBoundingBox().center;
-      final scaleY = (_canvasPos.dy - center.dy) / (initialCanvasPosition!.dy - center.dy);
+      final center = selectedStroke!.untransformedBoundingBox.center;
+      final scaleY = (canvasPos.dy - center.dy) / (initialCanvasPosition!.dy - center.dy);
       final ntmat = selectedStroke!.transformationMatrix.clone();
       ntmat
         ..translate(center.dx, center.dy) // Translate to origin
         ..scale(1.0, scaleY) // Scale only in Y direction
         ..translate(-center.dx, -center.dy); // Translate back to original position
       selectedStroke!.applyTransformationMatrix(ctx, ntmat);
-      initialCanvasPosition = _canvasPos; // Update initial position for next update
+      initialCanvasPosition = canvasPos; // Update initial position for next update
     }
   }
 
@@ -136,7 +135,7 @@ class Transform extends Tool {
       return HandleType.scaleY;
     }
 
-    if (selectedStroke!.getVisualBoundingBox().inflate(tolerance).contains(canvasPos)) {
+    if (selectedStroke!.containsPoint(canvasPos, tolerance: tolerance)) {
       return HandleType.translation;
     }
 
@@ -146,7 +145,7 @@ class Transform extends Tool {
 
   @override
   void onPanEnd(Context ctx) {
-    if (selectedStroke == null) {
+    if (selectedStroke == null || selectedStroke!.isTransient == true) {
       return; // No stroke selected, nothing to do
     }
     DatabaseContext.insertStrokeInTable(selectedStroke!);
@@ -156,7 +155,7 @@ class Transform extends Tool {
     // selectedStrokes.clear();
     bool hitStroke = false;
     for (var stroke in ctx.strokes) {
-      if (stroke.getVisualBoundingBox().inflate(5).contains(canvasPos)) {
+      if (stroke.containsPoint(canvasPos, tolerance: 5.0)) {
         // print("Selected stroke: ${stroke.runtimeType}");
         selectedStroke = stroke;
         hitStroke = true;

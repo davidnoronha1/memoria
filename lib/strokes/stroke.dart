@@ -15,29 +15,20 @@ abstract class BaseStroke {
   vm.Matrix4 transformationMatrix = vm.Matrix4.identity();
   Rect boundingBox;
   final bool isWidget = false;
+  final bool isTransient = false;
   final String sid;
 
   BaseStroke(this.boundingBox, { String? sid }) : sid = sid ?? Ulid().toString() {
     // assert(fromDbFn != null, 'fromDbFn must be set for BaseStroke subclasses (for ${this.runtimeType})');
-    assert(strokeType != '<undefined>', 'strokeType must be set for BaseStroke subclasses (for ${this.runtimeType})');  
+    assert(strokeType != '<undefined>', 'strokeType must be set for BaseStroke subclasses (for ${runtimeType})');  
   }
 
   bool containsPoint(Offset point, {double tolerance = 5.0}) {
-    return getVisualBoundingBox().inflate(tolerance).contains(point);
+    return visualBoundingBox.inflate(tolerance).contains(point);
   }
 
-  @nonVirtual
-  Rect getUntransformedBoundingBox() {
-    return boundingBox;
-  }
-
-  @nonVirtual
-  Rect getVisualBoundingBox() {
-    return transformationMatrix.transformRect(
-      getUntransformedBoundingBox(),
-      // transformationMatrix
-    );
-  }
+  Rect get visualBoundingBox => transformationMatrix.transformRect(boundingBox);
+  Rect get untransformedBoundingBox => boundingBox;
 
   void applyTransformationMatrix(Context ctx, vm.Matrix4 mat) {
     transformationMatrix = mat;
@@ -45,11 +36,22 @@ abstract class BaseStroke {
 
   void finalizeStroke() {}
 
-  void draw(Canvas canvas, Size size) {}
+  void draw(Canvas canvas, Size size);
 
-   Future<Map<String, dynamic>> innerStateToDbRecord();
+  @override
+  bool operator==(Object st) {
+    if (st is! BaseStroke) return false;
+    return st.sid == sid;
+  }
+
+  
+  @override
+  int get hashCode => sid.hashCode;
+
+  Future<Map<String, dynamic>> innerStateToDbRecord();
+
   Future<Map<String, dynamic>> toDbRecord() async {
-    final vbb = getVisualBoundingBox();
+    final vbb = visualBoundingBox;
     final mat = await innerStateToDbRecord();
     mat['SID'] = sid;
     mat['TRANSFORMATION_MATRIX'] = BinaryUtils.matrixToBlob(transformationMatrix);

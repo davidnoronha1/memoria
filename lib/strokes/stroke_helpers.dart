@@ -12,10 +12,10 @@ extension StrokeSelectionHelpers on BaseStroke {
 
   /// Draws a selection indicator around this stroke
   void drawSelfSelectionIndicator(Context ctx, Canvas canvas, { Rect? boundingBox }) {
-    var rect = getUntransformedBoundingBox();
-    var rect_mat = transformationMatrix;
+    var rect = untransformedBoundingBox;
+    var rectMat = transformationMatrix;
     canvas.save();
-    canvas.transform(rect_mat.storage);
+    canvas.transform(rectMat.storage);
     rect = rect.inflate(5);
 
     drawSelectionIndicator(ctx, canvas, rect);
@@ -47,7 +47,7 @@ extension StrokeSelectionHelpers on BaseStroke {
   }
 
   List<Offset> getRotationHandles() {
-    var rect = getUntransformedBoundingBox();
+    var rect = untransformedBoundingBox;
     // Calculate the rotation handle position based on the bounding box
     final topCenter = rect.topCenter;
     final handleOffset = Offset(0, -36.0 * 1); // distance above top side
@@ -55,7 +55,7 @@ extension StrokeSelectionHelpers on BaseStroke {
   }
 
   List<Offset> getScaleXHandles() {
-    var rect = getUntransformedBoundingBox();
+    var rect = untransformedBoundingBox;
     // Calculate midpoints of each side
     return [
       // Offset(rect.left + rect.width / 2, rect.top), // top center
@@ -66,7 +66,7 @@ extension StrokeSelectionHelpers on BaseStroke {
   }
 
   List<Offset> getScaleYHandles() {
-    var rect = getUntransformedBoundingBox();
+    var rect = untransformedBoundingBox;
     // Calculate midpoints of each side
     return [
       rect.topCenter,

@@ -76,8 +76,8 @@ class PolylineStroke extends BaseStroke {
     final pointsBlob = d['POINTS'] as Uint8List;
     final points = BinaryUtils.offsetsFromBlob(pointsBlob);
 
-    print("DB Record:");
-    BinaryUtils.printMapTypes(  d);
+    // print("DB Record:");
+    // BinaryUtils.printMapTypes(  d);
 
     final boundingBox = BinaryUtils.rectFromBlob(d['BOUNDING_BOX']);
     final transformationMatrix = BinaryUtils.matrixFromBlob(d['TRANSFORMATION_MATRIX'] as Uint8List);

@@ -3,7 +3,7 @@ import 'package:memoria/ctx.dart';
 
 class Tool {
   Tool() {
-    assert(toolName != "<UNNAMED TOOL>", "Tool name must be set before use (for ${runtimeType})");
+    assert(toolName != "<UNNAMED TOOL>", "Tool name must be set before use (for $runtimeType)");
   }
 
   Widget getToolButton(Context ctx) {

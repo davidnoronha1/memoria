@@ -13,8 +13,8 @@ class TextWidgetStroke extends WidgetStroke with GenericStrokeState {
   TextWidgetStroke(this.text, Offset position, { Offset size = const Offset(100, 100), String? sid }) : super(
     TextButton(
       style: ButtonStyle(
-        foregroundColor: MaterialStateProperty.all<Color>(Colors.white),
-        backgroundColor: MaterialStateProperty.all<Color>(Colors.blue),
+        foregroundColor: WidgetStateProperty.all<Color>(Colors.white),
+        backgroundColor: WidgetStateProperty.all<Color>(Colors.blue),
       ),
       child: Text(''),
       onPressed: () {},

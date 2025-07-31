@@ -51,7 +51,7 @@ class AddObjectTool extends Tool {
   }
 
   @override
-  void onPanStart(Context ctx, Offset position, CanvasOffset _canvasPos) {
+  void onPanStart(Context ctx, Offset position, CanvasOffset canvasPos) {
     // Handle the start of adding an object
     if (selectedObjectType != null) {
       // Logic to initiate adding the selected object type
@@ -60,7 +60,7 @@ class AddObjectTool extends Tool {
           // Logic to add an image
           break;
         case ObjectType.Text:
-          ctx.finalizeStroke(TextWidgetStroke("Text", _canvasPos));
+          ctx.finalizeStroke(TextWidgetStroke("Text", canvasPos));
           break;
         case ObjectType.Shape:
           // Logic to add a shape

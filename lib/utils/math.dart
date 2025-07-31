@@ -67,7 +67,7 @@ class MathUtils {
     return Offset(transformed.x, transformed.y);
   }
 
-  static Offset replaceTransformForPt(Offset point, Matrix4 old, Matrix4 new_mat) {
-    return MathUtils.transformPoint(MathUtils.untransformPoint(point, old), new_mat);
+  static Offset replaceTransformForPt(Offset point, Matrix4 old, Matrix4 newMat) {
+    return MathUtils.transformPoint(MathUtils.untransformPoint(point, old), newMat);
   }
 }
