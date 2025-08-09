@@ -53,7 +53,7 @@ class RenderRenderCanvas extends RenderBox
   @override
   void paint(PaintingContext context, Offset offset) {
     final canvas = context.canvas;
-    _strokePaint(canvas, size, offset);
+    strokePaint(canvas, size, offset);
 
     Matrix4 mat = Matrix4.identity()
       ..translate(offset.dx + ctx.offset.dx, offset.dy + ctx.offset.dy)
@@ -76,9 +76,9 @@ class RenderRenderCanvas extends RenderBox
     int idx = 0;
     for (var child = firstChild; child != null; child = childAfter(child)) {
       final stroke = ctx.getWidgetStrokeByIdx(idx);
-
-      draw.paintChild(child, offset + stroke.boundingBox.topLeft);
-
+      if (ctx.wantDrawStroke(stroke.sid)) {
+        draw.paintChild(child, offset + stroke.boundingBox.topLeft);
+      }
       idx++;
     }
   }
@@ -126,7 +126,7 @@ class RenderRenderCanvas extends RenderBox
   }
 
 
-  void _strokePaint(Canvas canvas, Size size, Offset offset) {
+  void strokePaint(Canvas canvas, Size size, Offset offset) {
     canvas.save();
     canvas.translate(offset.dx + ctx.offset.dx, offset.dy + ctx.offset.dy);
     canvas.scale(ctx.scale);
@@ -134,7 +134,7 @@ class RenderRenderCanvas extends RenderBox
     // print(
     //   "Drawing ${ctx.strokes.length} strokes at offset ${ctx.offset} with scale ${ctx.scale}",
     // );
-    for (final stroke in ctx.strokes) {
+    for (final stroke in ctx.strokes.where((s) => ctx.wantDrawStroke(s.sid))) {
       stroke.draw(canvas, size);
     }
 

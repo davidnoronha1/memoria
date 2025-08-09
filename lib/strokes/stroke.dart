@@ -3,13 +3,14 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:memoria/ctx.dart';
+import 'package:memoria/db/database.dart';
 import 'package:memoria/utils/bin.dart';
 import 'package:memoria/utils/mat4.dart';
 import 'package:memoria/utils/math.dart';
 import 'package:ulid/ulid.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 
-typedef FromDbRecordFn = Future<dynamic> Function(Map<String, dynamic>);
+typedef FromDbRecordFn = Future<BaseStroke?> Function(Map<String, dynamic>);
 
 abstract class BaseStroke {
   vm.Matrix4 transformationMatrix = vm.Matrix4.identity();
@@ -20,7 +21,7 @@ abstract class BaseStroke {
 
   BaseStroke(this.boundingBox, { String? sid }) : sid = sid ?? Ulid().toString() {
     // assert(fromDbFn != null, 'fromDbFn must be set for BaseStroke subclasses (for ${this.runtimeType})');
-    assert(strokeType != '<undefined>', 'strokeType must be set for BaseStroke subclasses (for ${runtimeType})');  
+    assert(strokeType != '<undefined>', 'strokeType must be set for BaseStroke subclasses (for $runtimeType)');  
   }
 
   bool containsPoint(Offset point, {double tolerance = 5.0}) {
@@ -34,7 +35,9 @@ abstract class BaseStroke {
     transformationMatrix = mat;
   }
 
-  void finalizeStroke() {}
+  void finalizeStroke() {
+    DatabaseContext.insertStrokeInTable(this);
+  }
 
   void draw(Canvas canvas, Size size);
 
@@ -49,7 +52,7 @@ abstract class BaseStroke {
   int get hashCode => sid.hashCode;
 
   Future<Map<String, dynamic>> innerStateToDbRecord();
-
+  FromDbRecordFn? fromDbFnImpl;
   Future<Map<String, dynamic>> toDbRecord() async {
     final vbb = visualBoundingBox;
     final mat = await innerStateToDbRecord();
@@ -61,6 +64,20 @@ abstract class BaseStroke {
     mat['BOUNDING_BOX_HEIGHT'] = vbb.height;
     mat['BOUNDING_BOX'] = BinaryUtils.rectToBlob(boundingBox);
     return mat;
+  }
+
+  Future<BaseStroke?> clone() async {
+    assert(fromDbFnImpl != null, 'fromDbFnImpl must be set for BaseStroke subclasses (for ${this.runtimeType})');
+    final dbRecord = await toDbRecord();
+    dbRecord['SID'] = Ulid().toString();
+    final copy = await this.fromDbFnImpl!(dbRecord);
+    if (copy == null) {
+      throw Exception('Failed to clone stroke: $sid');
+    }
+    copy!.boundingBox = boundingBox;
+    copy.transformationMatrix = transformationMatrix.clone();
+    print('Cloned stroke: $sid to ${copy.sid} [${this.runtimeType}]');
+    return copy;
   }
 
   final String strokeType = '<undefined>';

@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:ui';
 
+import 'package:flutter/scheduler.dart';
 import 'package:memoria/app/modifiers.dart';
 import 'package:memoria/app/pdf_panel.dart';
 import 'package:memoria/app/rendercanvas.dart';
@@ -16,6 +16,7 @@ import 'package:memoria/strokes/stroke.dart';
 import 'package:flutter/material.dart';
 import 'package:memoria/utils/async.dart';
 import 'package:memoria/utils/mat4.dart';
+import 'package:memoria/utils/rect.dart';
 
 typedef CanvasOffset = Offset;
 typedef ScreenOffset = Offset;
@@ -39,8 +40,10 @@ class Context {
   Offset offset = Offset.zero;
   double scale = 1.0;
 
+  Set<String> lockedStrokes = {}; // ID of the stroke currently copied to clipboard
+
   Context() {
-    toolsList.addAll([ selectedTool, Eraser(), tools.Transform(), AddObjectTool(), LassoTool() ]);
+    toolsList.addAll([ selectedTool, Eraser(), tools.TransformTool(), AddObjectTool(), LassoTool() ]);
     // _startAutoSave();
     _loadInitialStrokes();
   }
@@ -54,10 +57,15 @@ class Context {
   }
 
   bool get isTransformToolActive {
-    return selectedTool is tools.Transform;
+    return selectedTool is tools.TransformTool;
   }
 
-  void finalizeStroke(BaseStroke stroke, { insertInDb = true, callFinalizer = true }) {
+  List<String> drawWhiteList = [];
+  bool wantDrawStroke(String sid) {
+    return drawWhiteList.isEmpty || drawWhiteList.contains(sid);
+  }
+
+  void finalizeAndInsertStroke(BaseStroke stroke, { insertInDb = true, callFinalizer = true }) {
     if  (callFinalizer) {
       stroke.finalizeStroke();
     }
@@ -88,21 +96,29 @@ class Context {
   
   // Helper method to convert screen coordinates to canvas coordinates
   CanvasOffset toCanvas(ScreenOffset screenOffset)  {
-    if (renderCanvas == null) {
-      return screenOffset; // If renderCanvas is not set, return the original offset
-    }
+    // if (renderCanvas == null) {
+      // return screenOffset; // If renderCanvas is not set, return the original offset
+    // }
+
+    final mat = Matrix4.inverted(Matrix4.identity()
+      ..translate(offset.dx, offset.dy)
+      ..scale(scale));
 
     // VERY HACKY
-    return (screenOffset - offset) / scale; // Adjust for app bar height and apply offset and scale
+    return mat.transformPoint(screenOffset); // Adjust for app bar height and apply offset and scale
   }
 
   ScreenOffset fromCanvas(CanvasOffset canvasOffset) {
-    if (renderCanvas == null) {
-      return canvasOffset; // If renderCanvas is not set, return the original offset
-    }
+    // if (renderCanvas == null) {
+      // return canvasOffset; // If renderCanvas is not set, return the original offset
+    // }
+
+    final mat = Matrix4.identity()
+      ..translate(offset.dx, offset.dy)
+      ..scale(scale);
 
     // VERY HACKY
-    return (canvasOffset * scale) + offset; // Adjust for app bar height and apply offset and scale
+    return mat.transformPoint(canvasOffset); // Adjust for app bar height and apply offset and scale
   }
 
   final Debounce _debounceLoadVisibleStrokes = Debounce(const Duration(milliseconds: 150));
@@ -110,14 +126,16 @@ class Context {
   void onViewportChanged() {
     _debounceLoadVisibleStrokes.call(() {
       _loadVisibleStrokes();
-      _unloadVisibleStrokes();
+      SchedulerBinding.instance.scheduleTask(() {
+        _unloadVisibleStrokes();
+      }, Priority.idle);
     });
   }
 
   Future<void> _unloadVisibleStrokes() async {
     try {
-      final visibleRect = viewportRect;
-      final unloadedStrokes = strokes.where((stroke) => !visibleRect.overlaps(stroke.visualBoundingBox)).toList();
+      final visibleRect = viewportRect.expandOutward(1.1);
+      final unloadedStrokes = strokes.where((stroke) => !lockedStrokes.contains(stroke.sid) && !visibleRect.overlaps(stroke.visualBoundingBox)).toList();
       
       for (final stroke in unloadedStrokes) {
         strokes.remove(stroke);
@@ -133,9 +151,18 @@ class Context {
     }
   }
 
+  BaseStroke? getStrokeById(String sid) {
+    for (final stroke in strokes) {
+      if (stroke.sid == sid) {
+        return stroke;
+      }
+    }
+    return null; // Return null if no stroke with the given ID is found
+  }
+
   Future<void> _loadVisibleStrokes() async {
     try {
-      final visibleRect = viewportRect;
+      final visibleRect = viewportRect.expandOutward(1.1);
       await _loadStrokesinBounds(visibleRect);
     } catch (e) {
       throw Exception('Failed to load visible strokes: $e');
@@ -165,7 +192,7 @@ class Context {
       
       // Separate regular strokes from widget strokes
       for (final stroke in loadedStrokes) {
-        finalizeStroke(stroke, insertInDb: false, callFinalizer: false);
+        finalizeAndInsertStroke(stroke, insertInDb: false, callFinalizer: false);
       }
       
       print('Loaded ${loadedStrokes.length} strokes from database (${strokes.length} regular, ${widgetStrokes.length} widget)');

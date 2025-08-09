@@ -13,20 +13,18 @@ mixin GenericStrokeState on BaseStroke {
 
   /// Creates a new instance of the stroke from the inner state.
   FromJSONInnerStateFn? fromJSONInnerStateFn;
-
-
-  // @nonVirtual
   
 
   @override
   @nonVirtual
   Future<Map<String, dynamic>> innerStateToDbRecord() async {
-    assert(fromJSONInnerStateFn != null, 'fromJSONInnerStateFn must be set for GenericStrokeState subclasses (for ${runtimeType})');
+    assert(fromJSONInnerStateFn != null, 'fromJSONInnerStateFn must be set for GenericStrokeState subclasses (for $runtimeType)');
     return {
       
       'WIDGET_STATE': await getJSONInnerState(),
       'SUB_TYPE': strokeType,
 
     };
+    
   }
 }

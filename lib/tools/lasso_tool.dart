@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:memoria/ctx.dart';
 import 'package:memoria/tools/tool.dart';
@@ -71,13 +70,13 @@ class LassoTool extends Tool {
       // If we have selected strokes, create a GroupStroke and switch to transform tool
       if (_selectedStrokes.isNotEmpty) {
         // Create a GroupStroke with the selected strokes
-        final groupStroke = GroupStroke(
+        final groupStroke = SelectionStroke(
           ctx: ctx,
           members: _selectedStrokes.toList(),
         );
         
         // Find the transform tool and switch to it
-        final transformTool = ctx.toolsList.whereType<tools.Transform>().firstOrNull;
+        final transformTool = ctx.toolsList.whereType<tools.TransformTool>().firstOrNull;
         if (transformTool != null) {
           ctx.selectedTool = transformTool;
           transformTool.selectedStroke = groupStroke;

@@ -60,7 +60,7 @@ class AddObjectTool extends Tool {
           // Logic to add an image
           break;
         case ObjectType.Text:
-          ctx.finalizeStroke(TextWidgetStroke("Text", canvasPos));
+          ctx.finalizeAndInsertStroke(TextWidgetStroke("Text", canvasPos));
           break;
         case ObjectType.Shape:
           // Logic to add a shape

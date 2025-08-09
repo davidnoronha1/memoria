@@ -50,7 +50,7 @@ class Pencil extends Tool {
   void onPanEnd(Context ctx) {
     // Finish the stroke and add it to the context
     if (currentStroke != null) {
-      ctx.finalizeStroke(currentStroke!);
+      ctx.finalizeAndInsertStroke(currentStroke!);
       currentStroke = null;
     }
   }

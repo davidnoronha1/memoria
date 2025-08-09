@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clipboard Image Viewer</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        
+        .paste-area {
+            border: 3px dashed #ddd;
+            border-radius: 8px;
+            padding: 40px;
+            margin: 20px 0;
+            background: #fafafa;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .paste-area:hover {
+            border-color: #007bff;
+            background: #f0f8ff;
+        }
+        
+        .paste-area.active {
+            border-color: #28a745;
+            background: #f0fff0;
+        }
+        
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+            transition: background 0.2s;
+        }
+        
+        button:hover {
+            background: #0056b3;
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .image-container {
+            margin-top: 20px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background: white;
+        }
+        
+        .displayed-image {
+            max-width: 100%;
+            max-height: 500px;
+            border-radius: 4px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .image-info {
+            margin: 15px 0;
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .error {
+            color: #dc3545;
+            padding: 10px;
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        
+        .instructions {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📋 Clipboard Image Viewer</h1>
+        <div class="instructions">
+            Copy an image to your clipboard, then paste it here or click the button below.<br>
+            <small>Note: Browser may request clipboard permission when using the paste button.</small>
+        </div>
+        
+        <div class="paste-area" id="pasteArea">
+            <div>📸 Click here and press Ctrl+V (or Cmd+V on Mac) to paste an image</div>
+        </div>
+        
+        <button onclick="pasteFromClipboard()">Paste Image from Clipboard</button>
+        <button onclick="clearImage()" id="clearBtn" style="display: none;">Clear Image</button>
+        
+        <div id="error" class="error" style="display: none;"></div>
+        <div id="imageContainer" class="image-container" style="display: none;">
+            <img id="displayedImage" class="displayed-image" alt="Pasted image">
+            <div id="imageInfo" class="image-info"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentImage = null;
+
+        // Make paste area focusable
+        const pasteArea = document.getElementById('pasteArea');
+        pasteArea.tabIndex = 0;
+
+        // Handle paste events
+        document.addEventListener('paste', handlePaste);
+        pasteArea.addEventListener('click', () => pasteArea.focus());
+
+        // Visual feedback for paste area
+        pasteArea.addEventListener('focus', () => pasteArea.classList.add('active'));
+        pasteArea.addEventListener('blur', () => pasteArea.classList.remove('active'));
+
+        async function handlePaste(e) {
+            e.preventDefault();
+            const items = e.clipboardData.items;
+            
+            hideError();
+            
+            for (let item of items) {
+                if (item.type.indexOf('image') !== -1) {
+                    const file = item.getAsFile();
+                    await processImage(file);
+                    return;
+                }
+            }
+            
+            showError('No image found in clipboard. Please copy an image first.');
+        }
+
+        async function pasteFromClipboard() {
+            try {
+                hideError();
+                
+                // Check and request clipboard permission
+                const permission = await navigator.permissions.query({ name: 'clipboard-read' });
+                
+                if (permission.state === 'denied') {
+                    showError('Clipboard access denied. Please allow clipboard permissions or use Ctrl+V instead.');
+                    return;
+                }
+                
+                if (permission.state === 'prompt') {
+                    showError('Requesting clipboard permission...');
+                }
+                
+                const clipboardItems = await navigator.clipboard.read();
+                
+                for (const item of clipboardItems) {
+                    for (const type of item.types) {
+                        if (type.startsWith('image/')) {
+                            const blob = await item.getType(type);
+                            await processImage(blob);
+                            return;
+                        }
+                    }
+                }
+                
+                showError('No image found in clipboard. Please copy an image first.');
+            } catch (err) {
+                console.error('Error reading clipboard:', err);
+                if (err.name === 'NotAllowedError') {
+                    showError('Clipboard access denied. Please allow clipboard permissions in your browser settings or use Ctrl+V instead.');
+                } else {
+                    showError('Could not access clipboard. Try using Ctrl+V instead.');
+                }
+            }
+        }
+
+        async function processImage(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                showError('Invalid file type. Please paste an image.');
+                return;
+            }
+
+            const originalSize = file.size;
+            const img = new Image();
+            
+            img.onload = function() {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                
+                // Calculate new dimensions (max 800px width, maintain aspect ratio)
+                const maxWidth = 800;
+                const maxHeight = 600;
+                let { width, height } = img;
+                
+                if (width > maxWidth) {
+                    height = (height * maxWidth) / width;
+                    width = maxWidth;
+                }
+                
+                if (height > maxHeight) {
+                    width = (width * maxHeight) / height;
+                    height = maxHeight;
+                }
+                
+                canvas.width = width;
+                canvas.height = height;
+                
+                // Draw and compress
+                ctx.drawImage(img, 0, 0, width, height);
+                
+                // Convert to blob with compression
+                canvas.toBlob(function(blob) {
+                    const url = URL.createObjectURL(blob);
+                    displayImage(url, {
+                        originalWidth: img.width,
+                        originalHeight: img.height,
+                        newWidth: width,
+                        newHeight: height,
+                        originalSize: originalSize,
+                        newSize: blob.size,
+                        type: file.type
+                    });
+                }, 'image/jpeg', 0.8);
+            };
+            
+            img.onerror = function() {
+                showError('Failed to load image. Please try a different image.');
+            };
+            
+            img.src = URL.createObjectURL(file);
+        }
+
+        function displayImage(url, info) {
+            // Clean up previous image
+            if (currentImage) {
+                URL.revokeObjectURL(currentImage);
+            }
+            
+            currentImage = url;
+            
+            const imgElement = document.getElementById('displayedImage');
+            const infoElement = document.getElementById('imageInfo');
+            const containerElement = document.getElementById('imageContainer');
+            const clearBtn = document.getElementById('clearBtn');
+            
+            imgElement.src = url;
+            
+            const compressionRatio = ((info.originalSize - info.newSize) / info.originalSize * 100).toFixed(1);
+            
+            infoElement.innerHTML = `
+                <strong>Original:</strong> ${info.originalWidth} × ${info.originalHeight}px (${formatBytes(info.originalSize)})<br>
+                <strong>Displayed:</strong> ${info.newWidth} × ${info.newHeight}px (${formatBytes(info.newSize)})<br>
+                <strong>Compression:</strong> ${compressionRatio}% smaller
+            `;
+            
+            containerElement.style.display = 'block';
+            clearBtn.style.display = 'inline-block';
+        }
+
+        function clearImage() {
+            if (currentImage) {
+                URL.revokeObjectURL(currentImage);
+                currentImage = null;
+            }
+            
+            document.getElementById('imageContainer').style.display = 'none';
+            document.getElementById('clearBtn').style.display = 'none';
+            hideError();
+        }
+
+        function showError(message) {
+            const errorElement = document.getElementById('error');
+            errorElement.textContent = message;
+            errorElement.style.display = 'block';
+        }
+
+        function hideError() {
+            document.getElementById('error').style.display = 'none';
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (currentImage) {
+                URL.revokeObjectURL(currentImage);
+            }
+        });
+    </script>
+</body>
+</html>

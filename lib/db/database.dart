@@ -32,8 +32,8 @@ class DatabaseContext {
 
     return await openDatabase(
       path,
-      version: 2, // Bumped version for migration
-      onOpen: (db) => _createTables(db, 2),
+      version: 3, // Bumped version for action log table
+      onOpen: (db) => _createTables(db, 3),
       onConfigure: (db) async {
         // Enable foreign key constraints
         await db.execute('PRAGMA foreign_keys = ON');
@@ -42,6 +42,16 @@ class DatabaseContext {
   }
 
   static Future<void> _createTables(Database db, int version) async {
+    // Create ACTION_LOG table for undo/redo functionality
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ACTION_LOG (
+        ID INTEGER PRIMARY KEY AUTOINCREMENT,
+        UNDO_QUERY TEXT NOT NULL,
+        REDO_QUERY TEXT NOT NULL,
+        TIMESTAMP INTEGER NOT NULL
+      )
+    ''');
+
     // Create ASSETS table
     await db.execute('''
       CREATE TABLE IF NOT EXISTS ASSETS (
@@ -129,14 +139,16 @@ class DatabaseContext {
   }
 
   static Future<int> insertAsset(String type, String mimetype, String? filename, Uint8List data) async {
-    return _insertAsset(await database, type, mimetype, filename, data);
+    final db = await database;
+    final aid = await _insertAsset(db, type, mimetype, filename, data);
+    return aid;
   }
 
   // Insert a stroke based on its subclass type
   static Future<void> insertStrokeInTable(BaseStroke stroke) async {
     if (stroke.isTransient) {
-      print("Trying to save a transient widget (this is wrong)");
-      print(StackTrace.current);
+      // print("Trying to save a transient widget (this is wrong)");
+      // print(StackTrace.current);
       return;
     }
     final db = await database;
@@ -166,6 +178,24 @@ class DatabaseContext {
       throw Exception('Unknown stroke subclass: ${stroke.runtimeType}');
     }
 
+    // Check if stroke already exists for undo query generation
+    final existingStroke = await db.query('STROKES', where: 'SID = ?', whereArgs: [stroke.sid], limit: 1);
+    
+    // Generate undo and redo queries
+    String undoQuery;
+    String redoQuery;
+    
+    if (existingStroke.isEmpty) {
+      // New stroke - undo is delete
+      undoQuery = 'DELETE FROM STROKES WHERE SID = \'${stroke.sid}\'';
+    } else {
+      // Existing stroke - undo is restore previous values (simplified to delete for now)
+      undoQuery = 'DELETE FROM STROKES WHERE SID = \'${stroke.sid}\'';
+    }
+    
+    // Redo query is simplified - just the stroke SID for reconstruction
+    redoQuery = 'RECONSTRUCT_STROKE:${stroke.sid}:$type';
+
     // Use INSERT OR REPLACE for STROKES table (will automatically handle CASCADE DELETE)
     await db.execute('''
       INSERT OR REPLACE INTO STROKES (TYPE, SID) VALUES (?, ?)
@@ -180,11 +210,14 @@ class DatabaseContext {
     await db.execute('''
       INSERT OR REPLACE INTO $table ($columns) VALUES ($placeholders)
     ''', strokeData.values.toList());
+    
+    // Add to action log
+    await _addToActionLog(db, undoQuery, redoQuery);
   }
 
   static Future<dynamic> _createGenericFromSubtype(String subtype, Map<String, dynamic> result) async {
     final typeMap = {
-      'TEXT_WIDGET': TextWidgetStroke.fromDbRecord
+      'TEXT_WIDGET': TextWidgetStroke.fromDbRecordFn
     };
     if (!typeMap.containsKey(subtype)) {
       throw Exception('Unknown generic widget subtype: $subtype');
@@ -207,7 +240,7 @@ class DatabaseContext {
 
     if (type == 'POLYLINE') {
       final result = await db.query('POLYLINE_STROKES', where: 'SID = ?', whereArgs: [sid], limit: 1);
-      if (result.isNotEmpty) return PolylineStroke.fromDbRecord(result.first);
+      if (result.isNotEmpty) return PolylineStroke.fromDbRecordFn(result.first);
     } else if (type == 'IMAGE') {
       final result = await db.rawQuery('''
         SELECT i.*, a.DATA AS IMAGE_DATA
@@ -215,7 +248,7 @@ class DatabaseContext {
         JOIN ASSETS a ON a.AID = i.ASSET_AID
         WHERE i.SID = ?
       ''', [sid]);
-      if (result.isNotEmpty) return ImageStroke.fromDbRecord(result.first);
+      if (result.isNotEmpty) return ImageStroke.fromDbRecordFn(result.first);
     } else if (type == 'GENERIC_WIDGET') {
       final result = await db.query('GENERIC_WIDGET_STROKES', where: 'SID = ?', whereArgs: [sid], limit: 1);
       if (result.isNotEmpty) return _createGenericFromSubtype(result.first['SUB_TYPE'] as String, result.first);
@@ -240,12 +273,90 @@ class DatabaseContext {
       throw Exception('Unknown stroke subclass: ${stroke.runtimeType}');
     }
 
-    return await db.update(
+    // Get current stroke data for undo
+    final currentData = await db.query(table, where: 'SID = ?', whereArgs: [sid], limit: 1);
+    
+    String undoQuery = 'DELETE FROM STROKES WHERE SID = \'$sid\''; // Default to delete if no previous data
+    
+    if (currentData.isNotEmpty) {
+      // Create undo query to restore previous values
+      final data = currentData.first;
+      final columns = data.keys.join(', ');
+      final values = data.values.map((v) {
+        if (v is String) return '\'${v.replaceAll('\'', '\'\'')}\'';
+        return v.toString();
+      }).join(', ');
+      undoQuery = 'INSERT OR REPLACE INTO $table ($columns) VALUES ($values)';
+    }
+
+    // Create redo query for current update
+    final newData = await stroke.toDbRecord();
+    final newColumns = newData.keys.join(', ');
+    final newValues = newData.values.map((v) {
+      if (v is String) return '\'${v.replaceAll('\'', '\'\'')}\'';
+      return v.toString();
+    }).join(', ');
+    final redoQuery = 'INSERT OR REPLACE INTO $table ($newColumns) VALUES ($newValues)';
+
+    final result = await db.update(
       table,
-      await stroke.toDbRecord(),
+      newData,
       where: 'SID = ?',
       whereArgs: [sid],
     );
+
+    // Add to action log
+    await _addToActionLog(db, undoQuery, redoQuery);
+
+    return result;
+  }
+
+  // Delete a stroke by SID with action logging
+  static Future<int> deleteStroke(String sid) async {
+    final db = await database;
+    
+    // Get stroke type and data for undo
+    final strokeInfo = await db.query('STROKES', where: 'SID = ?', whereArgs: [sid], limit: 1);
+    if (strokeInfo.isEmpty) return 0;
+    
+    final type = strokeInfo.first['TYPE'] as String;
+    String? table;
+    
+    if (type == 'POLYLINE') {
+      table = 'POLYLINE_STROKES';
+    } else if (type == 'IMAGE') {
+      table = 'IMAGE_STROKES';
+    } else if (type == 'GENERIC_WIDGET') {
+      table = 'GENERIC_WIDGET_STROKES';
+    }
+    
+    if (table != null) {
+      // Get stroke data for undo
+      final strokeData = await db.query(table, where: 'SID = ?', whereArgs: [sid], limit: 1);
+      
+      if (strokeData.isNotEmpty) {
+        final data = strokeData.first;
+        final columns = data.keys.join(', ');
+        final values = data.values.map((v) {
+          if (v is String) return '\'${v.replaceAll('\'', '\'\'')}\'';
+          return v.toString();
+        }).join(', ');
+        
+        // Create undo query to restore the deleted stroke
+        final undoQuery = 'INSERT OR REPLACE INTO STROKES (TYPE, SID) VALUES (\'$type\', \'$sid\'); INSERT OR REPLACE INTO $table ($columns) VALUES ($values)';
+        final redoQuery = 'DELETE FROM STROKES WHERE SID = \'$sid\'';
+        
+        // Delete the stroke
+        final result = await db.delete('STROKES', where: 'SID = ?', whereArgs: [sid]);
+        
+        // Add to action log
+        await _addToActionLog(db, undoQuery, redoQuery);
+        
+        return result;
+      }
+    }
+    
+    return 0;
   }
 
   // Retrieve all strokes within a bounding box area
@@ -296,9 +407,9 @@ class DatabaseContext {
 
       try {
         if (strokeType == 'POLYLINE') {
-          stroke = await PolylineStroke.fromDbRecord(result);
+          stroke = await PolylineStroke.fromDbRecordFn(result);
         } else if (strokeType == 'IMAGE') {
-          stroke = await ImageStroke.fromDbRecord(result);
+          stroke = await ImageStroke.fromDbRecordFn(result);
         } else if (strokeType == 'GENERIC_WIDGET') {
           // print(result);
           stroke = await _createGenericFromSubtype(result['SUB_TYPE'] as String, result);
@@ -360,5 +471,104 @@ class DatabaseContext {
 
   static Future<int> deletePdfDocument(int aid) async {
     return await deleteAsset(aid);
+  }
+
+  // Action Log Management for Undo/Redo functionality
+  static Future<void> _addToActionLog(Database db, String undoQuery, String redoQuery) async {
+    final timestamp = DateTime.now().millisecondsSinceEpoch;
+    
+    // Insert the new action
+    await db.execute('''
+      INSERT INTO ACTION_LOG (UNDO_QUERY, REDO_QUERY, TIMESTAMP) VALUES (?, ?, ?)
+    ''', [undoQuery, redoQuery, timestamp]);
+    
+    // Check if we have more than 100 entries
+    final countResult = await db.rawQuery('SELECT COUNT(*) as count FROM ACTION_LOG');
+    final count = countResult.first['count'] as int;
+    
+    if (count > 100) {
+      // Delete the oldest entries, keeping only the latest 100
+      await db.execute('''
+        DELETE FROM ACTION_LOG 
+        WHERE ID NOT IN (
+          SELECT ID FROM ACTION_LOG 
+          ORDER BY ID DESC 
+          LIMIT 100
+        )
+      ''');
+    }
+  }
+
+  static Future<Map<String, String>?> getLatestUndoAction() async {
+    final db = await database;
+    final results = await db.query(
+      'ACTION_LOG',
+      orderBy: 'ID DESC',
+      limit: 1,
+    );
+    
+    if (results.isNotEmpty) {
+      final result = results.first;
+      return {
+        'undo': result['UNDO_QUERY'] as String,
+        'redo': result['REDO_QUERY'] as String,
+      };
+    }
+    return null;
+  }
+
+  static Future<void> removeLatestAction() async {
+    final db = await database;
+    await db.execute('''
+      DELETE FROM ACTION_LOG 
+      WHERE ID = (SELECT MAX(ID) FROM ACTION_LOG)
+    ''');
+  }
+
+  static Future<void> clearActionLog() async {
+    final db = await database;
+    await db.execute('DELETE FROM ACTION_LOG');
+  }
+
+  // Public Undo/Redo Methods
+  static Future<bool> undoLastAction() async {
+    final db = await database;
+    final action = await getLatestUndoAction();
+    
+    if (action == null) return false;
+    
+    try {
+      // Execute the undo query
+      await db.execute(action['undo']!);
+      
+      // Remove this action from the log since it's been undone
+      await removeLatestAction();
+      
+      print('Undid action: ${action['undo']}');
+      return true;
+    } catch (e) {
+      print('Error during undo: $e');
+      return false;
+    }
+  }
+
+  static Future<bool> canUndo() async {
+    final action = await getLatestUndoAction();
+    return action != null;
+  }
+
+  static Future<int> getActionLogCount() async {
+    final db = await database;
+    final countResult = await db.rawQuery('SELECT COUNT(*) as count FROM ACTION_LOG');
+    return countResult.first['count'] as int;
+  }
+
+  static Future<List<Map<String, dynamic>>> getActionHistory({int limit = 10}) async {
+    final db = await database;
+    return await db.query(
+      'ACTION_LOG',
+      orderBy: 'ID DESC',
+      limit: limit,
+    );
   }
 }

@@ -1,12 +1,9 @@
-import 'dart:async';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:memoria/db/database.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 // import 'package:webview_cef/src/webview_inject_user_script.dart';
 import 'package:memoria/ctx.dart';
-import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 // import 'package:webview_cef/webview_cef.dart';
 
 class PDFViewer extends StatefulWidget {

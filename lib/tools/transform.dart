@@ -5,18 +5,17 @@ import 'package:memoria/db/database.dart';
 import 'package:vector_math/vector_math_64.dart' show Matrix4, Vector3, Quaternion;
 import 'package:memoria/ctx.dart';
 import 'package:memoria/strokes/stroke.dart';
-import 'package:memoria/strokes/stroke_helpers.dart';
+import 'package:memoria/strokes/helpers/stroke_transform_helpers.dart';
 import 'package:memoria/tools/tool.dart';
-import 'package:memoria/utils/mat4.dart';
 
 enum HandleType { rotation, scaleX, scaleY, translation }
 
-class Transform extends Tool {
+class TransformTool extends Tool {
   BaseStroke? selectedStroke;
   HandleType? currentOperation;
   Offset? initialCanvasPosition;
   Offset? initialScreenPosition;
-  Transform();
+  TransformTool();
 
   @override
   String get toolName => "Transform";
@@ -63,9 +62,13 @@ class Transform extends Tool {
       Quaternion rotation = Quaternion.identity();
       Vector3 scale = Vector3.zero();
       tmat.decompose(translation, rotation, scale);
-      translation += Vector3(delta.dx, delta.dy, 0.0); // Apply translation delta
+      Vector3 t2 = translation + Vector3(delta.dx, delta.dy, 0.0); // Apply translation delta
 
-      selectedStroke!.applyTransformationMatrix(ctx, Matrix4.compose(translation, rotation, scale));
+      if (t2.distanceTo(translation) > 100) { // Only apply if there's a significant change
+        t2 = translation;
+      }
+
+      selectedStroke!.applyTransformationMatrix(ctx, Matrix4.compose(t2, rotation, scale));
       initialCanvasPosition = canvasPos; // Update initial position for next update
     }
 
@@ -145,10 +148,7 @@ class Transform extends Tool {
 
   @override
   void onPanEnd(Context ctx) {
-    if (selectedStroke == null || selectedStroke!.isTransient == true) {
-      return; // No stroke selected, nothing to do
-    }
-    DatabaseContext.insertStrokeInTable(selectedStroke!);
+    selectedStroke?.finalizeStroke();
   }
 
   bool _selectStrokes(Context ctx, CanvasOffset canvasPos) {

@@ -52,7 +52,7 @@ class ImageStroke extends BaseStroke {
     };
     }
 
-    static Future<dynamic> fromDbRecord(Map<String, dynamic> d) async {
+    static Future<ImageStroke?> fromDbRecordFn(Map<String, dynamic> d) async {
     // Deserialize the image from byte array
     // print('DB Record: ${d.toString()}');
     final boundingBox = BinaryUtils.rectFromBlob(d['BOUNDING_BOX']);
@@ -73,5 +73,5 @@ class ImageStroke extends BaseStroke {
   String get strokeType => 'IMAGE';
 
   @override
-  Future<dynamic> Function(Map<String, dynamic>) get fromDbFn => fromDbRecord;
+  FromDbRecordFn get fromDbFnImpl => fromDbRecordFn;
 }

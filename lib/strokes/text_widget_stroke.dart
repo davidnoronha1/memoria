@@ -1,8 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/widgets.dart';
 import 'package:memoria/strokes/generic_stroke.dart';
 import 'package:memoria/strokes/widget_stroke.dart';
 import 'package:memoria/utils/bin.dart';
@@ -41,7 +39,7 @@ class TextWidgetStroke extends WidgetStroke with GenericStrokeState {
     return TextWidgetStroke(text, bb.topLeft, size: Offset(bb.width, bb.height), sid: sid);
   }
 
-  static Future<dynamic> fromDbRecord(Map<String, dynamic> input) async {
+  static Future<dynamic> fromDbRecordFn(Map<String, dynamic> input) async {
     // assert(fromJSONInnerStateFn != null, 'fromJSONInnerStateFn must be set for GenericStrokeState subclasses (for ${this.runtimeType})');
     return await fromJSONInnerState(input['SID'],
      BinaryUtils.rectFromBlob(input['BOUNDING_BOX']), BinaryUtils.matrixFromBlob(input['TRANSFORMATION_MATRIX']), input['WIDGET_STATE']);

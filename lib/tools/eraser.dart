@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:memoria/ctx.dart';
 import 'package:memoria/tools/tool.dart';
-import 'package:memoria/strokes/polyline.dart';
 import 'package:memoria/strokes/stroke.dart';
 
 class Eraser extends Tool  {

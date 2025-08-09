@@ -39,6 +39,7 @@ class PolylineStroke extends BaseStroke {
 
   @override
   void finalizeStroke() {
+    super.finalizeStroke();
     x0 = double.infinity;
     x1 = double.negativeInfinity;
 
@@ -72,7 +73,7 @@ class PolylineStroke extends BaseStroke {
     };
   }
   
-  static Future<PolylineStroke?> fromDbRecord(Map<String, dynamic> d) async {
+  static Future<PolylineStroke?> fromDbRecordFn(Map<String, dynamic> d) async {
     final pointsBlob = d['POINTS'] as Uint8List;
     final points = BinaryUtils.offsetsFromBlob(pointsBlob);
 
@@ -93,5 +94,5 @@ class PolylineStroke extends BaseStroke {
   String get strokeType => 'POLYLINE';
 
   @override
-  FromDbRecordFn get fromDbFn => fromDbRecord;
+  FromDbRecordFn get fromDbFnImpl => fromDbRecordFn;
 }

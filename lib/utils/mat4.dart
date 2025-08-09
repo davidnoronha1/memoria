@@ -19,6 +19,11 @@ class MatrixUtils {
   return scaleX;
 }
 
+  static Offset transformPoint(Offset point, Matrix4 matrix) {
+    final transformed = matrix.transform3(Vector3(point.dx, point.dy, 0.0));
+    return Offset(transformed.x, transformed.y);
+  }
+
  static double getScaleY(Matrix4 matrix) {
   final scaleY = Vector3(matrix.entry(0, 1), matrix.entry(1, 1), matrix.entry(2, 1)).length;
   return scaleY;
@@ -106,6 +111,7 @@ extension MatrixUtilsExt on Matrix4 {
   Matrix4 get rotationMatrix => MatrixUtils.extractRotation(this);
   Matrix4 get scaleMatrix => MatrixUtils.extractScale(this);
   Rect transformRect(Rect rect) => MatrixUtils.transformRect(rect, this);
+  Offset transformPoint(Offset point) => MatrixUtils.transformPoint(point, this);
   Rect untransformRect(Rect rect) => MatrixUtils.untransformRect(rect, this);
   double get scaleX => MatrixUtils.getScaleX(this);
   double get scaleY => MatrixUtils.getScaleY(this);
