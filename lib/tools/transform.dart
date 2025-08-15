@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide Matrix4;
-import 'package:memoria/db/database.dart';
 import 'package:vector_math/vector_math_64.dart' show Matrix4, Vector3, Quaternion;
 import 'package:memoria/ctx.dart';
 import 'package:memoria/strokes/stroke.dart';

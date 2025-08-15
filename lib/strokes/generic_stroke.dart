@@ -2,7 +2,6 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:memoria/strokes/stroke.dart';
-import 'package:memoria/utils/bin.dart';
 import 'package:vector_math/vector_math_64.dart' show Matrix4;
 
 typedef FromJSONInnerStateFn = Future<dynamic> Function(String, Rect, Matrix4, String);

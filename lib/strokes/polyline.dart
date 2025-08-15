@@ -28,10 +28,10 @@ class PolylineStroke extends BaseStroke {
     canvas.transform(transformationMatrix.storage);
     canvas.drawPath(path, paint);
 
-    final bbPaint = Paint()
-      ..color = Colors.red.withOpacity(0.3)
-      ..style = PaintingStyle.fill;
-    canvas.drawRect(boundingBox, bbPaint);
+    // final bbPaint = Paint()
+    //   ..color = Colors.red.withOpacity(0.3)
+    //   ..style = PaintingStyle.fill;
+    // canvas.drawRect(boundingBox, bbPaint);
     canvas.restore();
   }
 

@@ -10,7 +10,6 @@ import 'package:memoria/strokes/generic_stroke.dart';
 import 'package:memoria/strokes/stroke.dart';
 import 'package:memoria/tools/transform.dart';
 import 'package:memoria/utils/mat4.dart';
-import 'package:memoria/utils/math.dart';
 import 'package:vector_math/vector_math_64.dart' hide Colors;
 
 /* This is my like selection container */
@@ -41,8 +40,8 @@ class SelectionStroke extends BaseStroke with GenericStrokeState {
   }
 
 
-  static Future<SelectionStroke> fromCopyData(Context ctx, Map<String, dynamic> copy_data, Offset cursor_position) async {
-    final members = await Future.wait((copy_data['members'] as List).map((sid) async {
+  static Future<SelectionStroke> fromCopyData(Context ctx, Map<String, dynamic> copyData, Offset cursorPosition) async {
+    final members = await Future.wait((copyData['members'] as List).map((sid) async {
       return ctx.getStrokeById(sid)?.clone();
     }));
 
@@ -58,7 +57,7 @@ class SelectionStroke extends BaseStroke with GenericStrokeState {
         .reduce((a, b) => a.expandToInclude(b));
 
     // Calculate the offset to move the strokes to the cursor position
-    final offset = cursor_position - strokesBoundingBox.center;
+    final offset = cursorPosition - strokesBoundingBox.center;
 
     for (var member in nonNullMembers) {
       final newTmat = Matrix4.translationValues(offset.dx, offset.dy, 0) * member.transformationMatrix;
