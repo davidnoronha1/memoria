@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/scheduler.dart';
 import 'package:memoria/app/modifiers.dart';
 import 'package:memoria/app/pdf_panel.dart';
 import 'package:memoria/app/rendercanvas.dart';
@@ -16,7 +15,6 @@ import 'package:memoria/strokes/stroke.dart';
 import 'package:flutter/material.dart';
 import 'package:memoria/utils/async.dart';
 import 'package:memoria/utils/mat4.dart';
-import 'package:memoria/utils/rect.dart';
 
 typedef CanvasOffset = Offset;
 typedef ScreenOffset = Offset;
@@ -46,6 +44,9 @@ class Context {
     toolsList.addAll([ selectedTool, Eraser(), tools.TransformTool(), AddObjectTool(), LassoTool() ]);
     // _startAutoSave();
     _loadInitialStrokes();
+    Timer.periodic(const Duration(seconds: 1), (timer) {
+      _unloadVisibleStrokes();
+    });
   }
 
   Rect get viewportRect {
@@ -126,15 +127,13 @@ class Context {
   void onViewportChanged() {
     _debounceLoadVisibleStrokes.call(() {
       _loadVisibleStrokes();
-      SchedulerBinding.instance.scheduleTask(() {
-        _unloadVisibleStrokes();
-      }, Priority.idle);
     });
+
   }
 
   Future<void> _unloadVisibleStrokes() async {
     try {
-      final visibleRect = viewportRect.expandOutward(1.1);
+      final visibleRect = viewportRect;
       final unloadedStrokes = strokes.where((stroke) => !lockedStrokes.contains(stroke.sid) && !visibleRect.overlaps(stroke.visualBoundingBox)).toList();
       
       for (final stroke in unloadedStrokes) {
@@ -162,7 +161,7 @@ class Context {
 
   Future<void> _loadVisibleStrokes() async {
     try {
-      final visibleRect = viewportRect.expandOutward(1.1);
+      final visibleRect = viewportRect;
       await _loadStrokesinBounds(visibleRect);
     } catch (e) {
       throw Exception('Failed to load visible strokes: $e');
