@@ -67,7 +67,7 @@ abstract class BaseStroke {
   }
 
   Future<BaseStroke?> clone() async {
-    assert(fromDbFnImpl != null, 'fromDbFnImpl must be set for BaseStroke subclasses (for ${runtimeType})');
+    assert(fromDbFnImpl != null, 'fromDbFnImpl must be set for BaseStroke subclasses (for $runtimeType)');
     final dbRecord = await toDbRecord();
     dbRecord['SID'] = Ulid().toString();
     final copy = await fromDbFnImpl!(dbRecord);
@@ -76,7 +76,7 @@ abstract class BaseStroke {
     }
     copy.boundingBox = boundingBox;
     copy.transformationMatrix = transformationMatrix.clone();
-    print('Cloned stroke: $sid to ${copy.sid} [${runtimeType}]');
+    print('Cloned stroke: $sid to ${copy.sid} [$runtimeType]');
     return copy;
   }
 

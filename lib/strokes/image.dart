@@ -3,17 +3,22 @@ import 'dart:typed_data';
 import 'dart:ui';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:memoria/db/assetloader.dart';
+import 'package:memoria/db/database.dart';
 import 'package:memoria/utils/bin.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 import 'dart:math' as math;
 import 'package:memoria/strokes/stroke.dart';
+import '../ctx.dart';
+import 'package:cross_file/cross_file.dart';
 
 /// A Stroke implementation that renders an image with transform support
 class ImageStroke extends BaseStroke {
   ui.Image? image;
   int? assetId;
-  final AssetLoader _assetLoader = AssetLoader();
+
+  // Static cache shared across all ImageStroke instances
+  static final Map<int, ui.Image> _imageCache = {};
+  static final Map<int, Future<ui.Image?>> _pendingImageLoads = {};
 
   ImageStroke({required Offset topLeft, this.image, this.assetId, String? sid}): super(Rect.zero, sid: sid) {
     // Initialize transformation matrix to identity
@@ -58,7 +63,7 @@ class ImageStroke extends BaseStroke {
 
   void _loadImageAsync() async {
     if (assetId != null && image == null) {
-      final loadedImage = await _assetLoader.loadImage(assetId!);
+      final loadedImage = await loadImage(assetId!);
       if (loadedImage != null) {
         image = loadedImage;
         // Update bounding box if it wasn't set properly
@@ -72,6 +77,53 @@ class ImageStroke extends BaseStroke {
         }
       }
     }
+  }
+
+  static Future<ui.Image?> loadImage(int assetId) async {
+    // Check if already cached - return the SAME instance
+    if (_imageCache.containsKey(assetId)) {
+      return _imageCache[assetId];
+    }
+
+    // Check if already loading - await the SAME future to get the SAME image
+    if (_pendingImageLoads.containsKey(assetId)) {
+      return await _pendingImageLoads[assetId];
+    }
+
+    // Start loading and cache the future to prevent duplicate loads
+    final loadFuture = _loadImageFromDatabase(assetId);
+    _pendingImageLoads[assetId] = loadFuture;
+
+    try {
+      final image = await loadFuture;
+      return image;
+    } finally {
+      // Remove from pending loads when done
+      _pendingImageLoads.remove(assetId);
+    }
+  }
+
+  static Future<ui.Image?> _loadImageFromDatabase(int assetId) async {
+    // Load from database
+    final asset = await DatabaseContext.getAsset(assetId);
+    if (asset == null) {
+      return null;
+    }
+
+    final imageData = asset['DATA'] as Uint8List;
+    final image = await BinaryUtils.imageFromBlob(imageData);
+    
+    if (image != null) {
+      // Always cache the image so all ImageStrokes share the same instance
+      _imageCache[assetId] = image;
+    }
+
+    return image;
+  }
+
+  static void clearImageCache() {
+    _imageCache.clear();
+    _pendingImageLoads.clear();
   }
 
   @override
@@ -110,6 +162,20 @@ class ImageStroke extends BaseStroke {
       stroke.boundingBox = boundingBox;
       stroke.transformationMatrix = transformationMatrix;
       return stroke;
+    }
+  }
+
+  static Future<void> createImageStroke(Context ctx, Offset position, XFile file) async {
+    try {
+      final bytes = await file.readAsBytes();
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      final image = frame.image;
+
+      final imageStroke = ImageStroke(topLeft: position, image: image);
+      ctx.finalizeAndInsertStroke(imageStroke);
+    } catch (e) {
+      print('Error loading image: $e');
     }
   }
 

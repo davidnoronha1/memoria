@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:memoria/ctx.dart' as app_ctx;
+import 'package:memoria/db/tbl_create.dart';
 import 'package:memoria/strokes/bstroke.dart';
 import 'package:memoria/strokes/generic_stroke.dart';
 import 'package:memoria/strokes/image.dart';
@@ -18,7 +19,7 @@ class DatabaseContext {
     if (_database != null) return _database!;
 
     // Initialize FFI for desktop platforms
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    if (Platform.isWindows || Platform.isLinux) {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
     }
@@ -34,111 +35,12 @@ class DatabaseContext {
     return await openDatabase(
       path,
       version: 3, // Bumped version for action log table
-      onOpen: (db) => _createTables(db, 3),
+      onOpen: (db) => TableManagement.createTables(db, 3),
       onConfigure: (db) async {
         // Enable foreign key constraints
         await db.execute('PRAGMA foreign_keys = ON');
       }
     );
-  }
-
-  static Future<void> _createTables(Database db, int version) async {
-    // Create ACTION_LOG table for undo/redo functionality
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS ACTION_LOG (
-        ID INTEGER PRIMARY KEY AUTOINCREMENT,
-        UNDO_QUERY TEXT NOT NULL,
-        REDO_QUERY TEXT NOT NULL,
-        TIMESTAMP INTEGER NOT NULL
-      )
-    ''');
-
-    // Create ASSETS table
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS ASSETS (
-        AID INTEGER PRIMARY KEY AUTOINCREMENT,
-        TYPE TEXT NOT NULL,
-        MIMETYPE TEXT NOT NULL,
-        FILENAME TEXT,
-        DATA BLOB NOT NULL,
-        CREATED_AT INTEGER NOT NULL
-      )
-    ''');
-
-    // Create main STROKES table
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS STROKES (
-        ID INTEGER PRIMARY KEY AUTOINCREMENT,
-        TYPE TEXT NOT NULL,
-        SID TEXT NOT NULL UNIQUE
-      )
-    ''');
-
-    // Create stroke type tables with common structure
-    // POLYLINE_STROKES table
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS POLYLINE_STROKES (
-      SID TEXT PRIMARY KEY NOT NULL,
-      TRANSFORMATION_MATRIX BLOB NOT NULL,
-      BOUNDING_BOX BLOB NOT NULL,
-      BOUNDING_BOX_TOP REAL NOT NULL,
-      BOUNDING_BOX_LEFT REAL NOT NULL,
-      BOUNDING_BOX_WIDTH REAL NOT NULL,
-      BOUNDING_BOX_HEIGHT REAL NOT NULL,
-      STROKE_WIDTH REAL NOT NULL,
-      COLOR INTEGER NOT NULL,
-      POINTS BLOB NOT NULL,
-      FOREIGN KEY (SID) REFERENCES STROKES (SID) ON DELETE CASCADE
-      )
-    ''');
-
-    // IMAGE_STROKES table
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS IMAGE_STROKES (
-      SID TEXT PRIMARY KEY NOT NULL,
-      TRANSFORMATION_MATRIX BLOB NOT NULL,
-      BOUNDING_BOX BLOB NOT NULL,
-      BOUNDING_BOX_TOP REAL NOT NULL,
-      BOUNDING_BOX_LEFT REAL NOT NULL,
-      BOUNDING_BOX_WIDTH REAL NOT NULL,
-      BOUNDING_BOX_HEIGHT REAL NOT NULL,
-      ASSET_AID INTEGER NOT NULL,
-      FOREIGN KEY (SID) REFERENCES STROKES (SID) ON DELETE CASCADE,
-      FOREIGN KEY (ASSET_AID) REFERENCES ASSETS (AID) ON DELETE CASCADE
-      )
-    ''');
-
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS GENERIC_WIDGET_STROKES  (
-      SID TEXT PRIMARY KEY NOT NULL,
-      TRANSFORMATION_MATRIX BLOB NOT NULL,
-      BOUNDING_BOX BLOB NOT NULL,
-      BOUNDING_BOX_TOP REAL NOT NULL,
-      BOUNDING_BOX_LEFT REAL NOT NULL,
-      BOUNDING_BOX_WIDTH REAL NOT NULL,
-      BOUNDING_BOX_HEIGHT REAL NOT NULL,
-      WIDGET_STATE JSONB NOT NULL,
-      SUB_TYPE TEXT NOT NULL,
-      FOREIGN KEY (SID) REFERENCES STROKES (SID) ON DELETE CASCADE
-      )
-    ''');
-
-    // BCURVE_STROKES table
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS BCURVE_STROKES (
-      SID TEXT PRIMARY KEY NOT NULL,
-      TRANSFORMATION_MATRIX BLOB NOT NULL,
-      BOUNDING_BOX BLOB NOT NULL,
-      BOUNDING_BOX_TOP REAL NOT NULL,
-      BOUNDING_BOX_LEFT REAL NOT NULL,
-      BOUNDING_BOX_WIDTH REAL NOT NULL,
-      BOUNDING_BOX_HEIGHT REAL NOT NULL,
-      STROKE_WIDTH REAL NOT NULL,
-      COLOR INTEGER NOT NULL,
-      BEZIER_POINTS BLOB NOT NULL,
-      FOREIGN KEY (SID) REFERENCES STROKES (SID) ON DELETE CASCADE
-      )
-    ''');
   }
 
   // Helper: insert an asset and return its AID
@@ -160,6 +62,16 @@ class DatabaseContext {
     final db = await database;
     final aid = await _insertAsset(db, type, mimetype, filename, data);
     return aid;
+  }
+
+  static Future<void> clearAllStrokes() async {
+    print("Clearing STROKES table");
+    final db = await database;
+    await db.execute('DELETE FROM STROKES');
+    await db.execute('DELETE FROM POLYLINE_STROKES');
+    await db.execute('DELETE FROM BCURVE_STROKES');
+    await db.execute('DELETE FROM IMAGE_STROKES');
+    await db.execute('DELETE FROM GENERIC_WIDGET_STROKES');
   }
 
   // Insert a stroke based on its subclass type

@@ -36,6 +36,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   sqflite: ^2.3.3+1
   sqflite_common_ffi: ^2.3.3
+  sqlite3_flutter_libs: 
   path: ^1.9.0
   desktop_drop: ^0.6.1
   ulid: ^2.0.1
@@ -44,6 +45,8 @@ dependencies:
   syncfusion_flutter_pdfviewer: ^30.1.42
   logger: ^2.6.1
   super_clipboard: ^0.9.1
+  path_provider: ^2.1.5
+  file_picker: ^10.3.3
 
 dev_dependencies:
   flutter_test:

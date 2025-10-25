@@ -5,6 +5,7 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   desktop_drop
   irondash_engine_context
+  sqlite3_flutter_libs
   super_native_extensions
   syncfusion_pdfviewer_windows
   url_launcher_windows

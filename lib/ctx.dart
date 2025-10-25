@@ -6,6 +6,7 @@ import 'package:memoria/app/rendercanvas.dart';
 import 'package:memoria/db/database.dart';
 import 'package:memoria/strokes/widget_stroke.dart';
 import 'package:memoria/tools/add_object.dart';
+import 'package:memoria/tools/clear_canvas.dart';
 import 'package:memoria/tools/pencil.dart';
 import 'package:memoria/tools/eraser.dart';
 import 'package:memoria/tools/lasso_tool.dart';
@@ -15,6 +16,7 @@ import 'package:memoria/strokes/stroke.dart';
 import 'package:flutter/material.dart';
 import 'package:memoria/utils/async.dart';
 import 'package:memoria/utils/mat4.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 typedef CanvasOffset = Offset;
 typedef ScreenOffset = Offset;
@@ -37,16 +39,22 @@ class Context {
   // Viewport state
   Offset offset = Offset.zero;
   double scale = 1.0;
-
   Set<String> lockedStrokes = {}; // ID of the stroke currently copied to clipboard
 
   Context() {
-    toolsList.addAll([ selectedTool, Eraser(), tools.TransformTool(), AddObjectTool(), LassoTool() ]);
+    toolsList.addAll([ selectedTool, ClearTool(), Eraser(), tools.TransformTool(), AddObjectTool(), LassoTool() ]);
     // _startAutoSave();
     _loadInitialStrokes();
     Timer.periodic(const Duration(seconds: 1), (timer) {
       _unloadVisibleStrokes();
     });
+  }
+
+  void clearCanvas() {
+    DatabaseContext.clearAllStrokes();
+    strokes.clear();
+    widgetStrokes.clear();
+    forScaffoldUpdate();
   }
 
   Rect get viewportRect {
@@ -127,8 +135,8 @@ class Context {
   void onViewportChanged() {
     _debounceLoadVisibleStrokes.call(() {
       _loadVisibleStrokes();
+      // _unloadVisibleStrokes();
     });
-
   }
 
   Future<void> _unloadVisibleStrokes() async {
@@ -144,7 +152,7 @@ class Context {
       }
       
       forScaffoldUpdate();
-      print('Unloaded ${unloadedStrokes.length} strokes outside the viewport');
+      // print('Unloaded ${unloadedStrokes.length} strokes outside the viewport');
     } catch (e) {
       throw Exception('Failed to unload visible strokes: $e');
     }

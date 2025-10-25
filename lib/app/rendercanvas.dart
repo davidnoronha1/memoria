@@ -42,9 +42,15 @@ class RenderRenderCanvas extends RenderBox
     size = constraints.biggest;
     int idx = 0;
     for (var child = firstChild; child != null; child = childAfter(child)) {
+      
+      final bb = ctx.getWidgetStrokeByIdx(idx).boundingBox;
+      final box = bb.width > 0 && bb.height > 0
+          ? BoxConstraints.tight(bb.size)
+          : BoxConstraints.tight(Rect.fromLTWH(0, 0, 50, 50).size);
+
       child.layout(
         // limit children to a max height of 50
-        BoxConstraints.tight(ctx.getWidgetStrokeByIdx(idx).boundingBox.size),
+       box
       );
       idx++;
     }

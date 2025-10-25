@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 import 'dart:ui';
-import 'package:flutter/material.dart' show Colors;
 import 'package:memoria/utils/bin.dart';
 import 'package:memoria/strokes/stroke.dart';
 

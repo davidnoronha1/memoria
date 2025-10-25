@@ -20,6 +20,7 @@ class BStroke extends BaseStroke {
     required this.color,
     required this.bezierCurves,
     String? sid,
+    required this.replacedSid
   }) : super(boundingBox, sid: sid) {
     fromDbFnImpl = fromDbRecordFn;
   }
@@ -77,6 +78,7 @@ static Uint8List _bezierPointsToBlob(List<List<Offset>> bezierPoints) {
       'STROKE_WIDTH': strokeWidth,
       'COLOR': color.value,
       'BEZIER_POINTS': _bezierPointsToBlob(bezierCurves),
+      'REPLACES_SID': replacedSid, // Store the replaced SID if any
     };
   }
 
@@ -102,6 +104,8 @@ static Uint8List _bezierPointsToBlob(List<List<Offset>> bezierPoints) {
     return bezierPoints;
   }
 
+  String replacedSid;
+
   /// Creates a BStroke from a database record
   static Future<BStroke?> fromDbRecordFn(Map<String, dynamic> record) async {
     try {
@@ -120,6 +124,7 @@ static Uint8List _bezierPointsToBlob(List<List<Offset>> bezierPoints) {
         color: color,
         bezierCurves: bezierPoints,
         sid: sid,
+        replacedSid: record['REPLACES_SID'] as String? ?? '', // Handle optional replaced SID
       );
 
       stroke.transformationMatrix = transformationMatrix;

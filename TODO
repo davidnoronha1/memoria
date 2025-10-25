@@ -1,1 +1,4 @@
-transform tool not working !!!
+transform tool not working !!! DONE
+only redraw if viewport changed (rendercanvas)
+only redraw if visibile (rendercanvas)
+layer system

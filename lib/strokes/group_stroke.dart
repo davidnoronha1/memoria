@@ -9,7 +9,6 @@ import 'package:memoria/ctx.dart';
 import 'package:memoria/strokes/generic_stroke.dart';
 import 'package:memoria/strokes/stroke.dart';
 import 'package:memoria/tools/transform.dart';
-import 'package:memoria/utils/mat4.dart';
 import 'package:vector_math/vector_math_64.dart' hide Colors;
 
 /* This is my like selection container */
