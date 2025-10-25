@@ -8,7 +8,7 @@ class ClearTool extends Tool {
     return IconButton(
       icon: const Icon(Icons.clear),
       onPressed: () {
-        ctx.clearCanvas();
+        ctx.strokes.clear();
       },
     );
   }

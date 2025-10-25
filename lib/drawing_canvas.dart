@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_resizable_container/flutter_resizable_container.dart';
-import 'package:memoria/app/appbar.dart';
-import 'package:memoria/app/rendercanvas.dart';
+import 'package:memoria/ui/appbar.dart';
+import 'package:memoria/ui/rendercanvas.dart';
 import 'package:memoria/ctx.dart';
-import 'package:memoria/app/interaction_handler.dart';
-import 'package:memoria/app/pdf_panel.dart';
+import 'package:memoria/ui/interaction_handler.dart';
+import 'package:memoria/ui/pdf_panel.dart';
 
 class DrawingCanvas extends StatefulWidget {
   final Context ctx = Context();
@@ -21,7 +21,7 @@ class _DrawingCanvasState extends State<DrawingCanvas> {
   bool _showPdfPanel = false;
 
   _DrawingCanvasState(this.ctx) {
-    ctx.forScaffoldUpdate = () {
+    ctx.strokes.forScaffoldUpdate = () {
       setState(() {});
     };
   }
@@ -55,7 +55,7 @@ class _DrawingCanvasState extends State<DrawingCanvas> {
                 },
                 child: RenderCanvas(
                   ctx: ctx,
-                  children: ctx.widgetStrokeWidgets,
+                  children: ctx.strokes.widgetStrokeWidgets,
                 ),
               ),
           ),

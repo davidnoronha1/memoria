@@ -31,7 +31,7 @@ class _AddObjectToolWidgetState extends State<AddObjectToolWidget> {
           icon: Icon(Icons.add_box),
           tooltip: 'Select Add Object Tool',
           onPressed: () {
-            widget.ctx.selectedTool = widget.tool;
+            widget.ctx.toolbelt.selectedTool = widget.tool;
           },
         ),
         DropdownButton<String>(
@@ -86,7 +86,7 @@ class AddObjectTool extends Tool {
           }
           break;
         case ObjectType.Text:
-          ctx.finalizeAndInsertStroke(
+          ctx.strokes.finalizeAndInsertStroke(
             TextWidgetStroke("Text", canvasPos),
           );
           break;

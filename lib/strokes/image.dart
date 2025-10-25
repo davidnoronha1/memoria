@@ -173,7 +173,7 @@ class ImageStroke extends BaseStroke {
       final image = frame.image;
 
       final imageStroke = ImageStroke(topLeft: position, image: image);
-      ctx.finalizeAndInsertStroke(imageStroke);
+      ctx.strokes.finalizeAndInsertStroke(imageStroke);
     } catch (e) {
       print('Error loading image: $e');
     }

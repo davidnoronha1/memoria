@@ -24,7 +24,7 @@ class TransformTool extends Tool {
     return IconButton(
       icon: const Icon(Icons.transform),
       onPressed: () {
-        ctx.selectedTool = this;
+        ctx.toolbelt.selectedTool = this;
       },
     );
   }
@@ -137,7 +137,7 @@ class TransformTool extends Tool {
       return HandleType.scaleY;
     }
 
-    if (selectedStroke!.containsPoint(canvasPos, tolerance: tolerance)) {
+    if (selectedStroke!.containsPointForSelection(canvasPos, tolerance: tolerance)) {
       return HandleType.translation;
     }
 
@@ -153,8 +153,8 @@ class TransformTool extends Tool {
   bool _selectStrokes(Context ctx, CanvasOffset canvasPos) {
     // selectedStrokes.clear();
     bool hitStroke = false;
-    for (var stroke in ctx.strokes) {
-      if (stroke.containsPoint(canvasPos, tolerance: 5.0)) {
+    for (var stroke in ctx.strokes.allStrokes) {
+      if (stroke.containsPointForSelection(canvasPos, tolerance: 5.0)) {
         // print("Selected stroke: ${stroke.runtimeType}");
         selectedStroke = stroke;
         hitStroke = true;

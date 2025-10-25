@@ -34,14 +34,14 @@ class SelectionStroke extends BaseStroke with GenericStrokeState {
 
   void lock() {
     for (final member in members) {
-      ctx.lockedStrokes.add(member.sid);
+      ctx.strokes.lockedStrokes.add(member.sid);
     }
   }
 
 
   static Future<SelectionStroke> fromCopyData(Context ctx, Map<String, dynamic> copyData, Offset cursorPosition) async {
     final members = await Future.wait((copyData['members'] as List).map((sid) async {
-      return ctx.getStrokeById(sid)?.clone();
+      return ctx.strokes.getStrokeById(sid)?.clone();
     }));
 
     final nonNullMembers = members.where((s) => s != null).cast<BaseStroke>().toList();
@@ -61,14 +61,14 @@ class SelectionStroke extends BaseStroke with GenericStrokeState {
     for (var member in nonNullMembers) {
       final newTmat = Matrix4.translationValues(offset.dx, offset.dy, 0) * member.transformationMatrix;
       member.applyTransformationMatrix(ctx, newTmat);
-      ctx.finalizeAndInsertStroke(member);
+      ctx.strokes.finalizeAndInsertStroke(member);
     }
 
     final gs = SelectionStroke(ctx: ctx, members: nonNullMembers);
 
-    ctx.selectedTool = ctx.toolsList.firstWhere((t) => t.toolName == 'Transform');
-    (ctx.selectedTool as TransformTool).selectedStroke = gs;
-    ctx.forScaffoldUpdate();
+    ctx.toolbelt.selectedTool = ctx.toolbelt.tools.firstWhere((t) => t.toolName == 'Transform');
+    (ctx.toolbelt.selectedTool as TransformTool).selectedStroke = gs;
+    ctx.strokes.forScaffoldUpdate();
     return gs;
   }
 

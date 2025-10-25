@@ -15,16 +15,16 @@ typedef FromDbRecordFn = Future<BaseStroke?> Function(Map<String, dynamic>);
 abstract class BaseStroke {
   vm.Matrix4 transformationMatrix = vm.Matrix4.identity();
   Rect boundingBox;
-  final bool isWidget = false;
   final bool isTransient = false;
   final String sid;
+  int layer = 0;
 
   BaseStroke(this.boundingBox, { String? sid }) : sid = sid ?? Ulid().toString() {
     // assert(fromDbFn != null, 'fromDbFn must be set for BaseStroke subclasses (for ${this.runtimeType})');
     assert(strokeType != '<undefined>', 'strokeType must be set for BaseStroke subclasses (for $runtimeType)');  
   }
 
-  bool containsPoint(Offset point, {double tolerance = 5.0}) {
+  bool containsPointForSelection(Offset point, {double tolerance = 5.0}) {
     return visualBoundingBox.inflate(tolerance).contains(point);
   }
 

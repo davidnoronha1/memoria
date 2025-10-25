@@ -11,7 +11,7 @@ class Pencil extends Tool {
     return IconButton(
       icon: const Icon(Icons.edit),
       onPressed: () {
-        ctx.selectedTool = this;
+        ctx.toolbelt.selectedTool = this;
         // Pencil tool action
       },
     );
@@ -33,8 +33,8 @@ class Pencil extends Tool {
     // Start a new stroke using modifiers for color and width
     currentStroke = PolylineStroke(
       [canvasPos],
-      ctx.modifiers.strokeColor,
-      ctx.modifiers.strokeWidth,
+      ctx.toolbelt.modifiers.strokeColor,
+      ctx.toolbelt.modifiers.strokeWidth,
     );
   }
 
@@ -50,7 +50,7 @@ class Pencil extends Tool {
   void onPanEnd(Context ctx) {
     // Finish the stroke and add it to the context
     if (currentStroke != null) {
-      ctx.finalizeAndInsertStroke(currentStroke!);
+      ctx.strokes.finalizeAndInsertStroke(currentStroke!);
       currentStroke = null;
     }
   }

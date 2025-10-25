@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:memoria/ctx.dart';
+import 'package:memoria/tools/transform.dart';
 
 class RenderCanvas extends MultiChildRenderObjectWidget {
   final Context ctx;
@@ -23,11 +24,18 @@ class RenderCanvasParentData extends ContainerBoxParentData<RenderBox> {
 }
 
 class RenderRenderCanvas extends RenderBox
-    with ContainerRenderObjectMixin<RenderBox, RenderCanvasParentData> {
+    with ContainerRenderObjectMixin<RenderBox, RenderCanvasParentData>,WidgetsBindingObserver {
   final Context ctx;
 
   RenderRenderCanvas(this.ctx) {
+    WidgetsBinding.instance.addObserver(this);
     ctx.renderRenderCanvas = this;
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   @override
@@ -38,12 +46,29 @@ class RenderRenderCanvas extends RenderBox
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+     print("AppLifecycleState changed to $state");
+    switch (state) {
+      case AppLifecycleState.resumed:
+        ctx.windowVisible = true;
+        break;
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+      case AppLifecycleState.hidden:
+       
+        ctx.windowVisible = false;
+        break;
+    }
+  }
+
+  @override
   void performLayout() {
     size = constraints.biggest;
     int idx = 0;
     for (var child = firstChild; child != null; child = childAfter(child)) {
       
-      final bb = ctx.getWidgetStrokeByIdx(idx).boundingBox;
+      final bb = ctx.strokes.getWidgetStrokeByIdx(idx).boundingBox;
       final box = bb.width > 0 && bb.height > 0
           ? BoxConstraints.tight(bb.size)
           : BoxConstraints.tight(Rect.fromLTWH(0, 0, 50, 50).size);
@@ -58,6 +83,7 @@ class RenderRenderCanvas extends RenderBox
 
   @override
   void paint(PaintingContext context, Offset offset) {
+    if (!ctx.windowVisible) return;
     final canvas = context.canvas;
     strokePaint(canvas, size, offset);
 
@@ -75,13 +101,14 @@ class RenderRenderCanvas extends RenderBox
 
   @override
   void handleEvent(PointerEvent event, HitTestEntry entry) {
+    if (!ctx.windowVisible) return;
     markNeedsPaint();
   }
 
   void _childrenPaint(PaintingContext draw, Offset offset) {
     int idx = 0;
     for (var child = firstChild; child != null; child = childAfter(child)) {
-      final stroke = ctx.getWidgetStrokeByIdx(idx);
+      final stroke = ctx.strokes.getWidgetStrokeByIdx(idx);
       if (ctx.wantDrawStroke(stroke.sid)) {
         draw.paintChild(child, offset + stroke.boundingBox.topLeft);
       }
@@ -89,9 +116,10 @@ class RenderRenderCanvas extends RenderBox
     }
   }
 
-    @override
+  @override
   bool hitTestChildren(BoxHitTestResult result, { required Offset position }) {
-    if (ctx.isTransformToolActive || firstChild == null) {
+    if (!ctx.windowVisible) return false;
+    if (ctx.toolbelt.selectedTool is TransformTool || firstChild == null) {
       return false;
     }
     final offset = (firstChild?.parentData as RenderCanvasParentData).offset;
@@ -110,7 +138,7 @@ class RenderRenderCanvas extends RenderBox
         int idx = childCount - 1;
         while (child != null) {
           // final parentData = child.parentData as RenderCanvasParentData?;
-          final stroke = ctx.getWidgetStrokeByIdx(idx);
+          final stroke = ctx.strokes.getWidgetStrokeByIdx(idx);
           final childOrigin = stroke.boundingBox.topLeft;
           final localPos = transformedPos - childOrigin;
 
@@ -140,11 +168,11 @@ class RenderRenderCanvas extends RenderBox
     // print(
     //   "Drawing ${ctx.strokes.length} strokes at offset ${ctx.offset} with scale ${ctx.scale}",
     // );
-    for (final stroke in ctx.strokes.where((s) => ctx.wantDrawStroke(s.sid))) {
+    for (final stroke in ctx.strokes.allStrokes.where((s) => ctx.wantDrawStroke(s.sid))) {
       stroke.draw(canvas, size);
     }
 
-    ctx.selectedTool.drawActive(canvas, size, ctx);
+    ctx.toolbelt.selectedTool.drawActive(canvas, size, ctx);
 
     canvas.restore();
   }

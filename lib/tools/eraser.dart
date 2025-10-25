@@ -11,7 +11,7 @@ class Eraser extends Tool  {
     return IconButton(
       icon: const Icon(Icons.auto_fix_off),
       onPressed: () {
-        ctx.selectedTool = this;
+        ctx.toolbelt.selectedTool = this;
       },
     );
   }
@@ -28,7 +28,7 @@ class Eraser extends Tool  {
         ..style = PaintingStyle.fill;
       
       // Use stroke width from modifiers as eraser radius (with multiplier for visibility)
-      final eraserRadius = ctx.modifiers.strokeWidth * 2.5;
+      final eraserRadius = ctx.toolbelt.modifiers.strokeWidth * 2.5;
       canvas.drawCircle(eraserPath.last, eraserRadius, paint);
     }
   }
@@ -52,7 +52,7 @@ class Eraser extends Tool  {
   }
 
   void _eraseAtPosition(Context ctx, Offset position) {
-    ctx.strokes.removeWhere((stroke) => _strokeIntersectsEraser(ctx, stroke, position));
+    ctx.strokes.allStrokes.removeWhere((stroke) => _strokeIntersectsEraser(ctx, stroke, position));
   }
 
   bool _strokeIntersectsEraser(Context ctx, BaseStroke stroke, Offset eraserPosition) {
@@ -62,6 +62,6 @@ class Eraser extends Tool  {
     //   return stroke.containsPoint(eraserPosition, tolerance: eraserRadius);
     // }
     // For other stroke types, use the base containsPoint method
-    return stroke.containsPoint(eraserPosition);
+    return stroke.containsPointForSelection(eraserPosition);
   }
 }

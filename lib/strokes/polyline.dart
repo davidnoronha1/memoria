@@ -34,7 +34,28 @@ class PolylineStroke extends BaseStroke {
     canvas.restore();
   }
 
+  double _distancePointToSegment(Offset p, Offset v, Offset w) {
+    final l2 = (v - w).distanceSquared;
+    if (l2 == 0.0) return (p - v).distance; // v == w case
+    var t = ((p - v).dx * (w - v).dx + (p - v).dy * (w - v).dy) / l2;
+    t = t.clamp(0.0, 1.0);
+    final projection = Offset(v.dx + t * (w - v).dx, v.dy + t * (w - v).dy);
+    return (p - projection).distance;
+  }
+
   /// Checks if a point is within the stroke width distance of the polyline
+  @override
+  bool containsPointForSelection(Offset point, {double tolerance = 4.0}) {
+    for (int i = 0; i < points.length - 1; i++) {
+      final p1 = points[i];
+      final p2 = points[i + 1];
+      final distance = _distancePointToSegment(point, p1, p2);
+      if (distance <= strokeWidth / 2 + tolerance) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   @override
   void finalizeStroke() {

@@ -13,9 +13,9 @@ class MemoriaAppBar extends AppBar {
   }) : super(
     title: const Text('Drawing Canvas'),
     actions: [
-      ...ctx.toolsList.map((tool) => tool.getToolButton(ctx)),
-      ctx.modifiers.strokeWidthDropdown(),
-      ctx.modifiers.colorDropdown(),
+      ...ctx.toolbelt.tools.map((tool) => tool.getToolButton(ctx)),
+      ctx.toolbelt.modifiers.strokeWidthDropdown(),
+      ctx.toolbelt.modifiers.colorDropdown(),
       if (onTogglePdfPanel != null)
         IconButton(
           icon: const Icon(Icons.picture_as_pdf),

@@ -22,12 +22,12 @@ class LassoTool extends Tool {
     return IconButton(
       icon: Icon(
         Icons.gesture,
-        color: ctx.selectedTool == this ? Colors.blue : null,
+        color: ctx.toolbelt.selectedTool == this ? Colors.blue : null,
       ),
       onPressed: () {
-        ctx.selectedTool = this;
+        ctx.toolbelt.selectedTool = this;
         // Clear any existing selection when switching to lasso tool
-        ctx.selectedStrokes = _selectedStrokes;
+        ctx.strokes.selectedStrokes = _selectedStrokes;
         _selectedStrokes.clear();
         _lassoPath.reset();
         _hasPath = false;
@@ -76,15 +76,15 @@ class LassoTool extends Tool {
         );
         
         // Find the transform tool and switch to it
-        final transformTool = ctx.toolsList.whereType<tools.TransformTool>().firstOrNull;
+        final transformTool = ctx.toolbelt.tools.whereType<tools.TransformTool>().firstOrNull;
         if (transformTool != null) {
-          ctx.selectedTool = transformTool;
+          ctx.toolbelt.selectedTool = transformTool;
           transformTool.selectedStroke = groupStroke;
         }
       }
       
       // Store selection in context for other tools to use
-      ctx.selectedStrokes = _selectedStrokes;
+      ctx.strokes.selectedStrokes = _selectedStrokes;
     }
     
     _isActive = false;
@@ -100,7 +100,7 @@ class LassoTool extends Tool {
     final selectedStrokes = <BaseStroke>[];
     
     // Check all strokes (both regular and widget strokes)
-    final allStrokes = ctx.strokes;
+    final allStrokes = ctx.strokes.allStrokes;
     
     for (final stroke in allStrokes) {
       if (_isStrokeInLasso(stroke)) {
