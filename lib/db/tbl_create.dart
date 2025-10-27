@@ -8,7 +8,17 @@ class TableManagement {
         ID INTEGER PRIMARY KEY AUTOINCREMENT,
         UNDO_QUERY TEXT NOT NULL,
         REDO_QUERY TEXT NOT NULL,
+        ASSOCIATED_SIDS TEXT NOT NULL DEFAULT '',
         TIMESTAMP INTEGER NOT NULL
+      )
+    ''');
+
+    // Create ASSET_HASHES table for deduplication
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ASSET_HASHES (
+        HASH TEXT PRIMARY KEY NOT NULL,
+        AID INTEGER NOT NULL,
+        FOREIGN KEY (AID) REFERENCES ASSETS (AID) ON DELETE CASCADE
       )
     ''');
 
@@ -136,5 +146,9 @@ class TableManagement {
     // Indexes for ACTION_LOG table
     await db.execute('CREATE INDEX IF NOT EXISTS idx_action_log_id ON ACTION_LOG (ID)');
     await db.execute('CREATE INDEX IF NOT EXISTS idx_action_log_timestamp ON ACTION_LOG (TIMESTAMP)');
+
+    // Indexes for ASSET_HASHES table
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_asset_hashes_hash ON ASSET_HASHES (HASH)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_asset_hashes_aid ON ASSET_HASHES (AID)');
   }
 }

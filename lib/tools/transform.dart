@@ -14,6 +14,8 @@ class TransformTool extends Tool {
   HandleType? currentOperation;
   Offset? initialCanvasPosition;
   Offset? initialScreenPosition;
+  Vector3? _localGrabPoint; // stores local grab point for translation
+
   TransformTool();
 
   @override
@@ -29,145 +31,171 @@ class TransformTool extends Tool {
     );
   }
 
+  double _angle(Offset p, Offset center) =>
+      math.atan2(p.dy - center.dy, p.dx - center.dx);
+
   @override
   void onPanStart(Context ctx, Offset position, CanvasOffset canvasPos) {
     if (selectedStroke != null) {
       final handleHit = _getNearestHandle(ctx, canvasPos);
       if (handleHit != null) {
-        print("Handle hit: $handleHit");
         currentOperation = handleHit;
         initialCanvasPosition = canvasPos;
-        initialScreenPosition = position; // Store initial screen position for reference
+        initialScreenPosition = position;
+
+        // compute local grab point for translation
+        if (handleHit == HandleType.translation) {
+          final inv = selectedStroke!.transformationMatrix.clone();
+          inv.invert();
+          final local = inv.transform3(Vector3(canvasPos.dx, canvasPos.dy, 0.0));
+          _localGrabPoint = local;
+        } else {
+          _localGrabPoint = null;
+        }
         return;
       }
     }
 
+    // Try selecting stroke
     if (!_selectStrokes(ctx, canvasPos)) {
-      selectedStroke = null; // Clear selection if no stroke hit
-      currentOperation = null; // Reset current operation
+      selectedStroke = null;
+      currentOperation = null;
+      _localGrabPoint = null;
     }
   }
 
-  double _angle(Offset p, Offset center) => math.atan2(p.dy - center.dy, p.dx - center.dx);
-
   @override
   void onPanUpdate(Context ctx, Offset position, CanvasOffset canvasPos) {
-    // translation
-    if (currentOperation == HandleType.translation && selectedStroke != null) {
-      final delta = canvasPos - initialCanvasPosition!;
+    if (selectedStroke == null) return;
+
+    // === TRANSLATION ===
+    if (currentOperation == HandleType.translation) {
       final tmat = selectedStroke!.transformationMatrix.clone();
-      
+
       Vector3 translation = Vector3.zero();
       Quaternion rotation = Quaternion.identity();
       Vector3 scale = Vector3.zero();
       tmat.decompose(translation, rotation, scale);
-      Vector3 t2 = translation + Vector3(delta.dx, delta.dy, 0.0); // Apply translation delta
 
-      if (t2.distanceTo(translation) > 100) { // Only apply if there's a significant change
-        t2 = translation;
+      if (_localGrabPoint == null) {
+        // fallback: simple delta-based translation
+        final delta = canvasPos - initialCanvasPosition!;
+        final newTranslation =
+            translation + Vector3(delta.dx, delta.dy, 0.0);
+        selectedStroke!
+            .applyTransformationMatrix(ctx, Matrix4.compose(newTranslation, rotation, scale));
+        initialCanvasPosition = canvasPos;
+        return;
       }
 
-      selectedStroke!.applyTransformationMatrix(ctx, Matrix4.compose(t2, rotation, scale));
-      initialCanvasPosition = canvasPos; // Update initial position for next update
+      // proper: maintain grabbed point under cursor
+      final rsMat = Matrix4.compose(Vector3.zero(), rotation, scale);
+      final worldOfLocal = rsMat.transform3(_localGrabPoint!);
+      final desiredTranslation =
+          Vector3(canvasPos.dx, canvasPos.dy, 0.0) - worldOfLocal;
+
+      selectedStroke!.applyTransformationMatrix(
+        ctx,
+        Matrix4.compose(desiredTranslation, rotation, scale),
+      );
+      initialCanvasPosition = canvasPos;
+      return;
     }
 
-    // rotation
-    if (currentOperation == HandleType.rotation && selectedStroke != null) {
+    // === ROTATION ===
+    if (currentOperation == HandleType.rotation) {
       final center = selectedStroke!.untransformedBoundingBox.center;
-      final angle = _angle(canvasPos, center) - _angle(initialCanvasPosition!, center);
-      final ntmat = selectedStroke!.transformationMatrix.clone();
-      ntmat
-        ..translate(center.dx, center.dy) // Translate to origin
+      final angle =
+          _angle(canvasPos, center) - _angle(initialCanvasPosition!, center);
+
+      final ntmat = selectedStroke!.transformationMatrix.clone()
+        ..translate(center.dx, center.dy)
         ..rotateZ(angle)
-        ..translate(-center.dx, -center.dy); // Translate back to original position
+        ..translate(-center.dx, -center.dy);
+
       selectedStroke!.applyTransformationMatrix(ctx, ntmat);
-      initialCanvasPosition = canvasPos; // Update initial position for next update
+      initialCanvasPosition = canvasPos;
+      return;
     }
 
-    // scaling
-    if (currentOperation == HandleType.scaleX && selectedStroke != null) {
+    // === SCALE X ===
+    if (currentOperation == HandleType.scaleX) {
       final center = selectedStroke!.untransformedBoundingBox.center;
-      final scaleX = (canvasPos.dx - center.dx) / (initialCanvasPosition!.dx - center.dx);
-      final ntmat = selectedStroke!.transformationMatrix.clone();
-      ntmat
-        ..translate(center.dx, center.dy) // Translate to origin
-        ..scale(scaleX, 1.0) // Scale only in X direction
-        ..translate(-center.dx, -center.dy); // Translate back to original position
+      final scaleX =
+          (canvasPos.dx - center.dx) / (initialCanvasPosition!.dx - center.dx);
+
+      final ntmat = selectedStroke!.transformationMatrix.clone()
+        ..translate(center.dx, center.dy)
+        ..scale(scaleX, 1.0)
+        ..translate(-center.dx, -center.dy);
+
       selectedStroke!.applyTransformationMatrix(ctx, ntmat);
-      initialCanvasPosition = canvasPos; // Update initial position for next update
+      initialCanvasPosition = canvasPos;
+      return;
     }
 
-    if (currentOperation == HandleType.scaleY && selectedStroke != null) {
+    // === SCALE Y ===
+    if (currentOperation == HandleType.scaleY) {
       final center = selectedStroke!.untransformedBoundingBox.center;
-      final scaleY = (canvasPos.dy - center.dy) / (initialCanvasPosition!.dy - center.dy);
-      final ntmat = selectedStroke!.transformationMatrix.clone();
-      ntmat
-        ..translate(center.dx, center.dy) // Translate to origin
-        ..scale(1.0, scaleY) // Scale only in Y direction
-        ..translate(-center.dx, -center.dy); // Translate back to original position
+      final scaleY =
+          (canvasPos.dy - center.dy) / (initialCanvasPosition!.dy - center.dy);
+
+      final ntmat = selectedStroke!.transformationMatrix.clone()
+        ..translate(center.dx, center.dy)
+        ..scale(1.0, scaleY)
+        ..translate(-center.dx, -center.dy);
+
       selectedStroke!.applyTransformationMatrix(ctx, ntmat);
-      initialCanvasPosition = canvasPos; // Update initial position for next update
+      initialCanvasPosition = canvasPos;
+      return;
     }
-  }
-
-  HandleType? _getNearestHandle(Context ctx, CanvasOffset canvasPos) {
-    const double tolerance = 30.0;
-
-    final rotationHandleDistances = selectedStroke!
-      .getRotationHandles()
-      .map((handle) => (handle - canvasPos).distance)
-      .toList();
-    if (rotationHandleDistances.any((d) => d < tolerance)) {
-      return HandleType.rotation;
-    }
-
-    final scaleXHandleDistances = selectedStroke!
-      .getScaleXHandles()
-      .map((handle) => (handle - canvasPos).distance)
-      .toList();
-    if (scaleXHandleDistances.any((d) => d < tolerance)) {
-      return HandleType.scaleX;
-    }
-
-    final scaleYHandleDistances = selectedStroke!
-      .getScaleYHandles()
-      .map((handle) => (handle - canvasPos).distance)
-      .toList();
-    if (scaleYHandleDistances.any((d) => d < tolerance)) {
-      return HandleType.scaleY;
-    }
-
-    if (selectedStroke!.containsPointForSelection(canvasPos, tolerance: tolerance)) {
-      return HandleType.translation;
-    }
-
-    return null;
-
   }
 
   @override
   void onPanEnd(Context ctx) {
     selectedStroke?.finalizeStroke();
+    currentOperation = null;
+    _localGrabPoint = null;
+  }
+
+  HandleType? _getNearestHandle(Context ctx, CanvasOffset canvasPos) {
+    const double tolerance = 30.0;
+
+    final rotationHandles = selectedStroke!.getRotationHandles();
+    if (rotationHandles.any((h) => (h - canvasPos).distance < tolerance)) {
+      return HandleType.rotation;
+    }
+
+    final scaleXHandles = selectedStroke!.getScaleXHandles();
+    if (scaleXHandles.any((h) => (h - canvasPos).distance < tolerance)) {
+      return HandleType.scaleX;
+    }
+
+    final scaleYHandles = selectedStroke!.getScaleYHandles();
+    if (scaleYHandles.any((h) => (h - canvasPos).distance < tolerance)) {
+      return HandleType.scaleY;
+    }
+
+    if (selectedStroke!
+        .containsPointForSelection(canvasPos, tolerance: tolerance)) {
+      return HandleType.translation;
+    }
+
+    return null;
   }
 
   bool _selectStrokes(Context ctx, CanvasOffset canvasPos) {
-    // selectedStrokes.clear();
-    bool hitStroke = false;
     for (var stroke in ctx.strokes.allStrokes) {
       if (stroke.containsPointForSelection(canvasPos, tolerance: 5.0)) {
-        // print("Selected stroke: ${stroke.runtimeType}");
         selectedStroke = stroke;
-        hitStroke = true;
-        break;
+        return true;
       }
     }
-    return hitStroke;
+    return false;
   }
 
   @override
   void drawActive(Canvas canvas, Size size, Context ctx) {
-    if (null != selectedStroke) {
-      selectedStroke!.drawSelfSelectionIndicator(ctx, canvas);
-    }
+    selectedStroke?.drawSelfSelectionIndicator(ctx, canvas);
   }
 }

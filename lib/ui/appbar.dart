@@ -16,6 +16,16 @@ class MemoriaAppBar extends AppBar {
       ...ctx.toolbelt.tools.map((tool) => tool.getToolButton(ctx)),
       ctx.toolbelt.modifiers.strokeWidthDropdown(),
       ctx.toolbelt.modifiers.colorDropdown(),
+      IconButton(
+        icon: const Icon(Icons.undo),
+        onPressed: ctx.undo,
+        tooltip: 'Undo',
+      ),
+      IconButton(
+        icon: const Icon(Icons.redo),
+        onPressed: ctx.redo,
+        tooltip: 'Redo',
+      ),
       if (onTogglePdfPanel != null)
         IconButton(
           icon: const Icon(Icons.picture_as_pdf),

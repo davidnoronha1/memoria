@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:memoria/ctx.dart';
 import 'package:memoria/tools/tool.dart';
@@ -5,6 +7,7 @@ import 'package:memoria/strokes/polyline.dart';
 
 class Pencil extends Tool {
   PolylineStroke? currentStroke;
+  List<double> currentPoints = [];
 
   @override
   IconButton getToolButton(Context ctx) {
@@ -31,8 +34,9 @@ class Pencil extends Tool {
   @override
   void onPanStart(Context ctx, Offset position, CanvasOffset canvasPos) {
     // Start a new stroke using modifiers for color and width
+    currentPoints = [canvasPos.dx, canvasPos.dy];
     currentStroke = PolylineStroke(
-      [canvasPos],
+      Float32List.fromList([canvasPos.dx, canvasPos.dy]),
       ctx.toolbelt.modifiers.strokeColor,
       ctx.toolbelt.modifiers.strokeWidth,
     );
@@ -42,7 +46,8 @@ class Pencil extends Tool {
   void onPanUpdate(Context ctx, Offset position, CanvasOffset canvasPos) {
     // Add point to current stroke
     if (currentStroke != null) {
-      currentStroke!.points.add(canvasPos);
+      currentPoints.addAll([canvasPos.dx, canvasPos.dy]);
+      currentStroke!.points = Float32List.fromList(currentPoints);
     }
   }
 
@@ -52,6 +57,7 @@ class Pencil extends Tool {
     if (currentStroke != null) {
       ctx.strokes.finalizeAndInsertStroke(currentStroke!);
       currentStroke = null;
+      currentPoints = [];
     }
   }
 }

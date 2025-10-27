@@ -126,10 +126,10 @@ class InteractionHandlerMobileState extends State<InteractionHandler> {
                   ),
                 ),
               ),
-              CursorPositionOverlay(
-                ctx: widget.ctx,
-                screenPosition: _mousePosition,
-              ),
+              // CursorPositionOverlay(
+              //   ctx: widget.ctx,
+              //   screenPosition: _mousePosition,
+              // ),
             ],
           ),
         ),

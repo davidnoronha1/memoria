@@ -21,9 +21,9 @@ class _DrawingCanvasState extends State<DrawingCanvas> {
   bool _showPdfPanel = false;
 
   _DrawingCanvasState(this.ctx) {
-    ctx.strokes.forScaffoldUpdate = () {
-      setState(() {});
-    };
+    // ctx.strokes.forScaffoldUpdate = () {
+    //   setState(() {});
+    // };
   }
 
   @override

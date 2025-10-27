@@ -178,10 +178,10 @@ class InteractionHandlerDesktopState extends State<InteractionHandler> {
                 ),
               ),
               // Cursor position overlay
-              CursorPositionOverlay(
-                ctx: widget.ctx,
-                screenPosition: _mousePosition,
-              ),
+              // CursorPositionOverlay(
+              //   ctx: widget.ctx,
+              //   screenPosition: _mousePosition,
+              // ),
             ],
           ),
         ),
@@ -252,7 +252,7 @@ class InteractionHandlerDesktopState extends State<InteractionHandler> {
       final frame = await codec.getNextFrame();
       final image = frame.image;
 
-      final imageStroke = ImageStroke(topLeft: position, image: image);
+      final imageStroke = ImageStroke(image, topLeft: position);
       widget.ctx.strokes.finalizeAndInsertStroke(imageStroke);
     } catch (e) {
       print('Error loading image: $e');

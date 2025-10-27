@@ -36,6 +36,15 @@ class Context {
     strokes = StrokeList(this);
   }
 
+  void undo() {
+    DatabaseContext.undoLastAction();
+    strokes.unloadVisibleStrokes(force: true);
+  }
+
+  void redo() {
+    DatabaseContext.redoLatestAction();
+    strokes.unloadVisibleStrokes(force: true);
+  }
 
 
   Rect get viewportRect {
@@ -55,10 +64,7 @@ class Context {
     return viewport;
   }
 
-  List<String> drawWhiteList = [];
-  bool wantDrawStroke(String sid) {
-    return drawWhiteList.isEmpty || drawWhiteList.contains(sid);
-  }
+
 
 
   // Helper method to convert screen coordinates to canvas coordinates

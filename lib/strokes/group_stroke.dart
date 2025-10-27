@@ -16,6 +16,9 @@ import 'package:vector_math/vector_math_64.dart' hide Colors;
 class SelectionStroke extends BaseStroke with GenericStrokeState {
   final List<BaseStroke> members;
   final Context ctx;
+  
+  // Store initial transformation matrices to apply deltas correctly
+  final Map<String, Matrix4> _initialMemberTransforms = {};
 
   @override
   final bool isTransient = true;
@@ -29,6 +32,10 @@ class SelectionStroke extends BaseStroke with GenericStrokeState {
 
   SelectionStroke({ required this.ctx, super.sid, Rect size = Rect.zero, Matrix4? tmat, this.members = const [] }) : super(Rect.zero) {
     transformationMatrix = tmat ?? Matrix4.identity();
+    // Store initial transformations of all members
+    for (final member in members) {
+      _initialMemberTransforms[member.sid] = member.transformationMatrix.clone();
+    }
     _calculateBoundingBox();
   }
 
@@ -107,13 +114,13 @@ class SelectionStroke extends BaseStroke with GenericStrokeState {
 
     final initialScale = ctx.scale;
     final initialOffset = ctx.offset;
-    ctx.drawWhiteList = members.map((e) => e.sid).toList();
+    ctx.strokes.drawWhiteList = members.map((e) => e.sid).toList();
 
     paintingCtx.pushTransform(true, Offset.zero, canvasToScreen, (tmat, offset) {
       ctx.renderRenderCanvas?.paint(tmat, Offset.zero);
     });
 
-    ctx.drawWhiteList.clear();
+    ctx.strokes.drawWhiteList.clear();
 
     ctx.scale = initialScale;
     ctx.offset = initialOffset;
@@ -125,6 +132,8 @@ class SelectionStroke extends BaseStroke with GenericStrokeState {
 
   void addMember(BaseStroke member) {
     members.add(member);
+    // Store the initial transformation for the new member
+    _initialMemberTransforms[member.sid] = member.transformationMatrix.clone();
     _calculateBoundingBox();
   }
 
@@ -149,9 +158,15 @@ class SelectionStroke extends BaseStroke with GenericStrokeState {
 
   @override
   set transformationMatrix(Matrix4 mat) {
+    // Apply the transformation relative to initial member states
+    // This prevents compounding transformations
     for (final member in members) {
-      final tmat = mat * member.transformationMatrix;
-      member.applyTransformationMatrix(ctx, tmat);
+      final initialTransform = _initialMemberTransforms[member.sid];
+      if (initialTransform != null) {
+        // Apply the selection's transformation to the member's initial transformation
+        final tmat = mat * initialTransform;
+        member.applyTransformationMatrix(ctx, tmat);
+      }
     }
     _calculateBoundingBox();
   }

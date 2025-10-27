@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:vector_math/vector_math_64.dart';
+import 'package:memoria/utils/avif_helper.dart';
 
 /// Utilities for serialising / deserialising common Flutter objects
 /// to / from raw binary blobs (`Uint8List`).
@@ -26,18 +27,23 @@ class BinaryUtils {
 
   /* ---------- ui.Image ---------- */
 
-  /// PNG bytes.
-  static Future<Uint8List> imageToBlob(ui.Image img) async =>
-      (await img.toByteData(format: ui.ImageByteFormat.png))!
-          .buffer
-          .asUint8List();
-
-  /// Decodes PNG bytes back into a [ui.Image].
-  static Future<ui.Image?> imageFromBlob(Uint8List blob) {
-    final completer = Completer<ui.Image?>();
-    ui.decodeImageFromList(blob, completer.complete);
-    return completer.future;
+  /// Encodes image to AVIF bytes (falls back to PNG on error)
+  /// AVIF provides excellent compression for images
+  static Future<Uint8List> imageToBlob(ui.Image img) async {
+    try {
+      // Try to encode as AVIF for better compression
+      return await AvifHelper.encodeImageToAvif(img);
+    } catch (e) {
+      print('AVIF encoding failed, falling back to PNG: $e');
+      // Fallback to PNG if AVIF encoding fails
+      return await AvifHelper.encodeImageToPng(img);
+    }
   }
+
+  /// Decodes image bytes (AVIF, PNG, JPEG, etc.) back into a [ui.Image].
+  /// Uses AVIF helper which supports AVIF format through flutter_avif
+  static Future<ui.Image?> imageFromBlob(Uint8List blob) =>
+      AvifHelper.decodeImageToUiImage(blob);
 
   /* ---------- ui.Rect ---------- */
 
@@ -77,7 +83,7 @@ class BinaryUtils {
     return byteData.buffer.asUint8List();
   }
 
-    static ui.Rect rectFromData(Map<String, dynamic> d) {
+  static ui.Rect rectFromData(Map<String, dynamic> d) {
     return ui.Rect.fromLTWH(
       d['BOUNDING_BOX_LEFT'],
       d['BOUNDING_BOX_TOP'],
@@ -87,25 +93,26 @@ class BinaryUtils {
   }
 
   static void printMapTypes(Map data, {int indent = 0}) {
-  final String indentStr = '  ' * indent;
+    final String indentStr = '  ' * indent;
 
-  data.forEach((key, value) {
-    if (value is List) {
-      print('$indentStr$key: List<${_getListType(value)}> (${value.length} items)');
-    } else if (value is Map) {
-      print('$indentStr$key: Map');
-      printMapTypes(value, indent: indent + 1);
-    } else {
-      print('$indentStr$key: ${value.runtimeType}');
-    }
-  });
-}
+    data.forEach((key, value) {
+      if (value is List) {
+        print(
+          '$indentStr$key: List<${_getListType(value)}> (${value.length} items)',
+        );
+      } else if (value is Map) {
+        print('$indentStr$key: Map');
+        printMapTypes(value, indent: indent + 1);
+      } else {
+        print('$indentStr$key: ${value.runtimeType}');
+      }
+    });
+  }
 
-static String _getListType(List list) {
-  if (list.isEmpty) return 'dynamic';
-  return list.first.runtimeType.toString();
-}
-
+  static String _getListType(List list) {
+    if (list.isEmpty) return 'dynamic';
+    return list.first.runtimeType.toString();
+  }
 
   /// Recreates a `List<ui.Offset>` from a blob produced by [offsetsToBlob].
   static List<ui.Offset> offsetsFromBlob(Uint8List blob) {
@@ -121,5 +128,24 @@ static String _getListType(List list) {
       offsets.add(ui.Offset(dx, dy));
     }
     return offsets;
+  }
+
+  static Float32List blobTof32List(Uint8List blob) {
+    return blob.buffer.asFloat32List(4);
+  }
+
+  static Uint8List f32ListToBlob(Float32List list) {
+    final blob = Uint8List(4 + list.length * 4);
+    final byteData = ByteData.sublistView(blob);
+    byteData.setUint32(0, list.length, Endian.little);
+
+    // Copy all float bytes directly into the blob
+    final floatBytes = list.buffer.asUint8List(
+      list.offsetInBytes,
+      list.lengthInBytes,
+    );
+    blob.setRange(4, 4 + floatBytes.length, floatBytes);
+
+    return blob;
   }
 }

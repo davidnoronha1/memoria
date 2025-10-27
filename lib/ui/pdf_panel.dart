@@ -1,5 +1,8 @@
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:memoria/db/assetloader.dart';
 import 'package:memoria/db/database.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 // import 'package:webview_cef/src/webview_inject_user_script.dart';
@@ -25,13 +28,13 @@ class PDFViewerState extends State<PDFViewer> {
     }
   }
 
-  Map<String, dynamic>? pdfData;
+  Uint8List? pdfData;
 
   void loadPDF(int assetId) async {
     ctx.loadedPDFAssetId = assetId;
     print('Loading PDF with asset ID: $assetId');
-    final pdfData = await DatabaseContext.getAsset(assetId);
-    print('PDF data loaded: ${pdfData!['FILENAME']}');
+    pdfData = await AssetLoader.loadAssetData(assetId);
+    print('PDF data loaded');
     setState(() {
       this.pdfData = pdfData;
     });
@@ -43,7 +46,7 @@ class PDFViewerState extends State<PDFViewer> {
     return Column(
       children: [
         Expanded(
-          child: pdfData != null ? SfPdfViewer.memory(pdfData!['DATA']) : Text("No PDF loaded"),
+          child: pdfData != null ? SfPdfViewer.memory(pdfData!) : Text("No PDF loaded"),
         ),
       ],
     );

@@ -2,35 +2,16 @@ import 'dart:typed_data';
 import 'dart:ui';
 import 'package:memoria/utils/bin.dart';
 import 'package:memoria/strokes/stroke.dart';
+import 'package:vector_math/vector_math_64.dart' show Vector3;
 
 class PolylineStroke extends BaseStroke {
+
   @override
   void draw(Canvas canvas, Size size) {
-
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = strokeWidth
-      ..isAntiAlias = true
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke;
-
-    final path = Path();
-    if (points.isNotEmpty) {
-      path.moveTo(points.first.dx, points.first.dy);
-      for (final point in points.skip(1)) {
-        path.lineTo(point.dx, point.dy);
-      }
-    }
-
     canvas.save();
     canvas.transform(transformationMatrix.storage);
-    canvas.drawPath(path, paint);
 
-    // final bbPaint = Paint()
-    //   ..color = Colors.red.withOpacity(0.3)
-    //   ..style = PaintingStyle.fill;
-    // canvas.drawRect(boundingBox, bbPaint);
+    canvas.drawRawPoints(PointMode.polygon, points, paint);
     canvas.restore();
   }
 
@@ -46,11 +27,17 @@ class PolylineStroke extends BaseStroke {
   /// Checks if a point is within the stroke width distance of the polyline
   @override
   bool containsPointForSelection(Offset point, {double tolerance = 4.0}) {
-    for (int i = 0; i < points.length - 1; i++) {
-      final p1 = points[i];
-      final p2 = points[i + 1];
-      final distance = _distancePointToSegment(point, p1, p2);
-      if (distance <= strokeWidth / 2 + tolerance) {
+    // Transform the point to local coordinates
+    final inv = transformationMatrix.clone();
+    inv.invert();
+    final localPoint = inv.transform3(Vector3(point.dx, point.dy, 0.0));
+    final localOffset = Offset(localPoint.x, localPoint.y);
+    
+    for (int i = 0; i < points.length - 4; i += 2) {
+      final p1 = Offset(points[i], points[i + 1]);
+      final p2 = Offset(points[i + 2], points[i + 3]);
+      final distance = _distancePointToSegment(localOffset, p1, p2);
+      if (distance <= paint.strokeWidth / 2 + tolerance) {
         return true;
       }
     }
@@ -66,7 +53,8 @@ class PolylineStroke extends BaseStroke {
     y0 = double.infinity;
     y1 = double.negativeInfinity;
 
-    for (final pt in points) {
+    for (int i = 0; i < points.length; i += 2) {
+      final pt = Offset(points[i], points[i + 1]);
       if (pt.dx < x0) x0 = pt.dx;
       if (pt.dy < y0) y0 = pt.dy;
       if (pt.dx > x1) x1 = pt.dx;
@@ -77,25 +65,33 @@ class PolylineStroke extends BaseStroke {
   }
 
   double x0 = 0, x1 = 0, y0 = 0, y1 = 0;
-  List<Offset> points;
-  Color color;
-  double strokeWidth;
-  PolylineStroke(this.points, this.color, this.strokeWidth, { String? sid }): super(Rect.zero, sid: sid);
+  Float32List points;
+  Paint paint = Paint();
+
+  PolylineStroke(this.points, Color color, double strokeWidth, { String? sid }): super(Rect.zero, sid: sid) {
+    paint = paint
+      ..color = color
+      ..strokeWidth = strokeWidth
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+  }
+
 
   @override
   Future<Map<String, dynamic>> innerStateToDbRecord() async {
     return {
    
-      'POINTS': BinaryUtils.offsetsToBlob(points),
-      'COLOR': color.toARGB32(),
-      'STROKE_WIDTH': strokeWidth,
+      'POINTS': BinaryUtils.f32ListToBlob(points),
+      'COLOR': paint.color.toARGB32(),
+      'STROKE_WIDTH': paint.strokeWidth,
 
     };
   }
   
   static Future<PolylineStroke?> fromDbRecordFn(Map<String, dynamic> d) async {
     final pointsBlob = d['POINTS'] as Uint8List;
-    final points = BinaryUtils.offsetsFromBlob(pointsBlob);
+    final points = BinaryUtils.blobTof32List(pointsBlob);
 
     // print("DB Record:");
     // BinaryUtils.printMapTypes(  d);

@@ -6,20 +6,33 @@ import 'package:memoria/db/database.dart';
 import 'package:memoria/strokes/stroke.dart';
 import 'package:memoria/strokes/widget_stroke.dart';
 import 'package:memoria/utils/async.dart' show Debounce;
+import 'package:throttling/throttling.dart';
 
 class StrokeList {
   Set<BaseStroke> allStrokes = {};
-  Set<WidgetStroke> widgetStrokes = {}; // List to hold widget strokes
   Set<BaseStroke> selectedStrokes = {}; // Currently selected strokes
 
-  Function() forScaffoldUpdate = () {};
+  Iterable<WidgetStroke> get widgetStrokes {
+    return allStrokes
+        .whereType<WidgetStroke>();
+  }
+
+  WidgetStroke? getWidgetStrokeByIdx(int idx) {
+    return widgetStrokes.length > idx
+        ? widgetStrokes.elementAt(idx)
+        : null;
+  }
+
+  void forScaffoldUpdate() {
+    ctx.renderRenderCanvas?.markNeedsPaint();
+  }
 
   Context ctx;
 
   StrokeList(this.ctx) {
     // _startAutoSave();
     _loadInitialStrokes();
-    Timer.periodic(const Duration(seconds: 1), (timer) {
+    Timer.periodic(const Duration(seconds: 2), (timer) {
       _unloadVisibleStrokes();
     });
   }
@@ -30,25 +43,21 @@ class StrokeList {
   Future<void> _unloadVisibleStrokes() async {
     try {
       final visibleRect = ctx.viewportRect;
-      final unloadedStrokes = allStrokes
-          .where(
-            (stroke) =>
-                !lockedStrokes.contains(stroke.sid) &&
-                !visibleRect.overlaps(stroke.visualBoundingBox),
-          )
-          .toList();
 
-      for (final stroke in unloadedStrokes) {
-        allStrokes.remove(stroke);
-        if (stroke is WidgetStroke) {
-          widgetStrokes.remove(stroke);
+      for (final stroke in allStrokes) {
+        final isStrokeVisible = visibleRect.overlaps(stroke.visualBoundingBox);
+        final isStrokeLocked = lockedStrokes.contains(stroke.sid);
+        final isStrokeInDb =
+            await DatabaseContext.verifyStroke(stroke.sid);
+        if ((!isStrokeLocked && !isStrokeVisible) || !isStrokeInDb) {
+          allStrokes.remove(stroke);
         }
       }
 
       forScaffoldUpdate();
       // print('Unloaded ${unloadedStrokes.length} strokes outside the viewport');
     } catch (e) {
-      throw Exception('Failed to unload visible strokes: $e');
+      // throw Exception('Failed to unload visible strokes: $e');
     }
   }
 
@@ -61,13 +70,28 @@ class StrokeList {
     return null; // Return null if no stroke with the given ID is found
   }
 
-  final Debounce _debounceLoadVisibleStrokes = Debounce(
-    const Duration(milliseconds: 150),
-  );
+  final _throttleLoadVisibleStrokes =
+      Throttling<void>(duration: Duration(seconds: 2));
+  final _throttleUnloadVisibleStrokes =
+      Throttling<void>(duration: Duration(seconds: 2));
 
-  Future<void> loadVisibleStrokes() async {
-    _debounceLoadVisibleStrokes.call(() async {
+  Future<void> loadVisibleStrokes({ force = false }) async {
+    if (force) {
       await _loadVisibleStrokes();
+      return;
+    }
+    _throttleLoadVisibleStrokes.throttle(() async {
+      await _loadVisibleStrokes();
+    });
+  }
+
+  Future<void> unloadVisibleStrokes({ force = false }) async {
+    if (force) {
+      await _unloadVisibleStrokes();
+      return;
+    }
+    _throttleUnloadVisibleStrokes.throttle(() async {
+      await _unloadVisibleStrokes();
     });
   }
 
@@ -135,13 +159,6 @@ class StrokeList {
         : widgetStrokes.map((stroke) => stroke.innerWidget).toList();
   }
 
-  WidgetStroke getWidgetStrokeByIdx(int idx) {
-    if (idx < 0 || idx >= widgetStrokes.length) {
-      throw RangeError('Index out of bounds: $idx');
-    }
-    return widgetStrokes.elementAt(idx);
-  }
-
   void finalizeAndInsertStroke(
     BaseStroke stroke, {
     insertInDb = true,
@@ -157,14 +174,26 @@ class StrokeList {
     }
 
     if (stroke is WidgetStroke) {
-      widgetStrokes.add(stroke);
       forScaffoldUpdate();
     }
   }
 
   void clear() {
     allStrokes.clear();
-    widgetStrokes.clear();
-    forScaffoldUpdate();
+    if (widgetStrokes.isNotEmpty) {
+      forScaffoldUpdate();
+    }
+  }
+
+  List<String> drawWhiteList = [];
+  bool wantDrawStroke(String sid) {
+    return drawWhiteList.isEmpty || drawWhiteList.contains(sid);
+  }
+
+  Iterable<BaseStroke> strokesInDrawOrder() sync* {
+    final strokesList = allStrokes.toList();
+    strokesList
+      .sort((a, b) => a.layer.compareTo(b.layer));
+    yield* strokesList.where((s) => wantDrawStroke(s.sid));
   }
 }

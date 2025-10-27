@@ -2,24 +2,20 @@ import 'dart:typed_data';
 import 'package:memoria/db/database.dart';
 
 class AssetLoader {
-  static final AssetLoader _instance = AssetLoader._internal();
-  factory AssetLoader() => _instance;
-  AssetLoader._internal();
-
-  final Map<int, Uint8List> _dataCache = {};
+  static final Map<int, Uint8List> _dataCache = {};
   
   // Cache size limit in bytes (10MB)
   static const int _maxCacheSize = 10 * 1024 * 1024;
-  int _currentCacheSize = 0;
+  static int _currentCacheSize = 0;
 
-  Future<Uint8List?> loadAssetData(int assetId) async {
+  static Future<Uint8List?> loadAssetData(int assetId) async {
     // Check if already cached
     if (_dataCache.containsKey(assetId)) {
       return _dataCache[assetId];
     }
 
     // Load from database
-    final asset = await DatabaseContext.getAsset(assetId);
+    final asset = await DatabaseContext.getAsset(aid: assetId);
     if (asset == null) {
       return null;
     }
@@ -36,12 +32,29 @@ class AssetLoader {
     return data;
   }
 
-  void clearCache() {
+  static void clearCache() {
     _dataCache.clear();
     _currentCacheSize = 0;
   }
 
-  void removeFromCache(int assetId) {
+  static Future<bool> verifyAssetId(int id, String expectedType) async {
+    try {
+
+      // Load asset from database
+      final asset = await DatabaseContext.getAsset(aid: id);
+      if (asset == null) {
+        return false;
+      }
+
+      // Check if TYPE matches
+      final assetType = asset['TYPE'] as String?;
+      return assetType == expectedType;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  static void removeFromCache(int assetId) {
     final data = _dataCache.remove(assetId);
     
     if (data != null) {
