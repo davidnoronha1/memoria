@@ -11,7 +11,7 @@ class AddObjectToolWidget extends StatefulWidget {
   final AddObjectTool tool;
   final Context ctx;
 
-  const AddObjectToolWidget({Key? key, required this.tool, required this.ctx}) : super(key: key);
+  const AddObjectToolWidget({super.key, required this.tool, required this.ctx});
 
   @override
   _AddObjectToolWidgetState createState() => _AddObjectToolWidgetState();
@@ -24,7 +24,7 @@ class _AddObjectToolWidgetState extends State<AddObjectToolWidget> {
     final items = ObjectType.values
         .map((type) => type.toString().split('.').last)
         .toList();
-    final currentSelectedObject = widget.tool.selectedObjectType?.name ?? ObjectType.values.first.name;
+    final currentSelectedObject = widget.tool.selectedObjectType.name ?? ObjectType.values.first.name;
     return Row(
       children: [
         IconButton(
@@ -73,33 +73,31 @@ class AddObjectTool extends Tool {
     CanvasOffset canvasPos,
   ) async {
     // Handle the start of adding an object
-    if (selectedObjectType != null) {
-      // Logic to initiate adding the selected object type
-      switch (selectedObjectType!) {
-        case ObjectType.Image:
-          final pickedFiles = await FilePicker.platform.pickFiles(
-            type: FileType.image,
-          );
-          if (pickedFiles == null) return;
-          for (final file in pickedFiles.xFiles) {
-            await ImageStroke.createImageStroke(ctx, canvasPos, file);
-          }
-          break;
-        case ObjectType.Text:
-          ctx.strokes.finalizeAndInsertStroke(
-            TextWidgetStroke("Text", canvasPos),
-          );
-          break;
-        case ObjectType.Shape:
-          // Logic to add a shape
-          break;
-        case ObjectType.Audio:
-          // Logic to add audio
-          break;
-        case ObjectType.Video:
-          // Logic to add video
-          break;
-      }
+    // Logic to initiate adding the selected object type
+    switch (selectedObjectType!) {
+      case ObjectType.Image:
+        final pickedFiles = await FilePicker.platform.pickFiles(
+          type: FileType.image,
+        );
+        if (pickedFiles == null) return;
+        for (final file in pickedFiles.xFiles) {
+          await ImageStroke.createImageStroke(ctx, canvasPos, file);
+        }
+        break;
+      case ObjectType.Text:
+        ctx.strokes.finalizeAndInsertStroke(
+          TextWidgetStroke("Text", canvasPos),
+        );
+        break;
+      case ObjectType.Shape:
+        // Logic to add a shape
+        break;
+      case ObjectType.Audio:
+        // Logic to add audio
+        break;
+      case ObjectType.Video:
+        // Logic to add video
+        break;
     }
-  }
+    }
 }

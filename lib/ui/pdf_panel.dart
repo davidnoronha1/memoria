@@ -36,7 +36,7 @@ class PDFViewerState extends State<PDFViewer> {
     pdfData = await AssetLoader.loadAssetData(assetId);
     print('PDF data loaded');
     setState(() {
-      this.pdfData = pdfData;
+      pdfData = pdfData;
     });
   }
 

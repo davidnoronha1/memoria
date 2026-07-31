@@ -22,6 +22,11 @@ class MemoriaAppBar extends AppBar {
         tooltip: 'Undo',
       ),
       IconButton(
+        icon: const Icon(Icons.arrow_outward),
+        onPressed: ctx.redo,
+        tooltip: 'Create Nested Canvas'
+      ),
+      IconButton(
         icon: const Icon(Icons.redo),
         onPressed: ctx.redo,
         tooltip: 'Redo',

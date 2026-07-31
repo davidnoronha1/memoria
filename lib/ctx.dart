@@ -1,14 +1,10 @@
-import 'dart:async';
 
 import 'package:memoria/lifecycle/stroke_list.dart';
 import 'package:memoria/lifecycle/toolbelt.dart';
 import 'package:memoria/ui/pdf_panel.dart';
 import 'package:memoria/ui/rendercanvas.dart';
 import 'package:memoria/db/database.dart';
-import 'package:memoria/strokes/widget_stroke.dart';
-import 'package:memoria/strokes/stroke.dart';
 import 'package:flutter/material.dart';
-import 'package:memoria/utils/async.dart';
 import 'package:memoria/utils/mat4.dart';
 
 typedef CanvasOffset = Offset;

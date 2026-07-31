@@ -39,8 +39,10 @@ class ImageStroke extends BaseStroke {
   }
 
   @override
-  void draw(Canvas canvas, Size size) async {
-    final i = await image;
+  void draw(Canvas canvas, Size size) {
+    if (_image == null) {
+      _loadImageAsync();
+    }
 
     // Load image lazily if needed
     // Save canvas state and apply stroke's transform
@@ -50,8 +52,8 @@ class ImageStroke extends BaseStroke {
     // Draw the image within its bounding box
     final paint = Paint();
     canvas.drawImageRect(
-      i,
-      Rect.fromLTWH(0, 0, i.width.toDouble(), i.height.toDouble()),
+      _image!,
+      Rect.fromLTWH(0, 0, _image!.width.toDouble(), _image!.height.toDouble()),
       boundingBox,
       paint,
     );
@@ -63,7 +65,7 @@ class ImageStroke extends BaseStroke {
     if (_image != null) return _image;
     if (assetId != null) {
       // Load from database
-      final asset = await AssetLoader().loadAssetData(assetId!);
+      final asset = await AssetLoader.loadAssetData(assetId!);
       if (asset != null) {
         final loadedImage = await BinaryUtils.imageFromBlob(asset);
         if (loadedImage != null) {

@@ -5,7 +5,6 @@ import 'package:memoria/ctx.dart';
 import 'package:memoria/db/database.dart';
 import 'package:memoria/strokes/stroke.dart';
 import 'package:memoria/strokes/widget_stroke.dart';
-import 'package:memoria/utils/async.dart' show Debounce;
 import 'package:throttling/throttling.dart';
 
 class StrokeList {

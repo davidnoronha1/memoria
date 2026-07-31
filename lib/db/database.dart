@@ -249,8 +249,9 @@ class DatabaseContext {
           whereArgs: [sid],
           limit: 1,
         );
-        if (result.isNotEmpty)
+        if (result.isNotEmpty) {
           return PolylineStroke.fromDbRecordFn(result.first);
+        }
       } else if (type == 'BCURVE') {
         final result = await db.query(
           'BCURVE_STROKES',

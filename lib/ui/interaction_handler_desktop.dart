@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui';
 import 'dart:ui' as ui;
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -12,7 +11,6 @@ import 'package:memoria/db/database.dart';
 import 'package:memoria/strokes/group_stroke.dart';
 import 'package:memoria/strokes/image.dart';
 import 'package:memoria/tools/transform.dart';
-import 'package:memoria/ui/cursor_position_overlay.dart';
 import 'package:memoria/ui/interaction_handler.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 

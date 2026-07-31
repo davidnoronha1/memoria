@@ -13,12 +13,12 @@ import 'package:memoria/ui/interaction_handler.dart';
 class InteractionHandlerMobileState extends State<InteractionHandler> {
   final FocusNode _focusNode = FocusNode();
   bool _isDragging = false;
-  bool _isRightClickPanning = false;
+  final bool _isRightClickPanning = false;
 
   Offset? _mousePosition;
 
   // --- Touch gesture tracking ---
-  Map<int, Offset> _touchPoints = {};
+  final Map<int, Offset> _touchPoints = {};
   double? _initialScale;
   Offset? _initialOffset;
   double? _initialDistance;

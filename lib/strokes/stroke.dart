@@ -1,12 +1,9 @@
-import 'dart:math' as math;
 import 'dart:ui';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:memoria/ctx.dart';
 import 'package:memoria/db/database.dart';
 import 'package:memoria/utils/bin.dart';
 import 'package:memoria/utils/mat4.dart';
-import 'package:memoria/utils/math.dart';
 import 'package:ulid/ulid.dart';
 import 'package:vector_math/vector_math_64.dart' as vm;
 
