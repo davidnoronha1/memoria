@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:memoria/strokes/stroke.dart';
 import 'package:memoria/utils/bin.dart';
 
-// Work in progress: not fully working yet.
+// Work in progress: Bézier strokes are produced offline by memoria-optimizer
+// and rendering/editing them is not fully working yet.
 
 class BStroke extends BaseStroke {
   double strokeWidth;
